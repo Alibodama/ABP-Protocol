@@ -277,6 +277,89 @@ async fn socks5_udp_associate_relays_allowlisted_datagrams_through_tls() {
 }
 
 #[tokio::test]
+async fn socks5_udp_associate_relays_allowlisted_ipv6_datagrams() {
+    let target = match UdpSocket::bind("[::1]:0").await {
+        Ok(target) => target,
+        Err(error) => {
+            eprintln!("skipping IPv6 UDP integration test: {error}");
+            return;
+        }
+    };
+    let target_address = target.local_addr().unwrap();
+    let target_task = tokio::spawn(async move {
+        let mut buffer = [0u8; 256];
+        let (length, peer) = target.recv_from(&mut buffer).await.unwrap();
+        target.send_to(&buffer[..length], peer).await.unwrap();
+    });
+
+    let mut allowed = HashSet::new();
+    allowed.insert(target_address);
+    let (abp_address, server_task, client_config) = start_server(allowed).await;
+
+    let local_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let local_address = local_listener.local_addr().unwrap();
+    let token = Arc::new(Zeroizing::new(String::from_utf8(TOKEN.to_vec()).unwrap()));
+    let socks_task = tokio::spawn(async move {
+        let (local_socket, _) = local_listener.accept().await.unwrap();
+        socks5_forward_socket(local_socket, abp_address, "localhost", client_config, token).await
+    });
+
+    let mut control = TcpStream::connect(local_address).await.unwrap();
+    control.write_all(&[5, 1, 0]).await.unwrap();
+    let mut method_reply = [0u8; 2];
+    control.read_exact(&mut method_reply).await.unwrap();
+    assert_eq!(method_reply, [5, 0]);
+
+    control
+        .write_all(&[5, 3, 0, 1, 0, 0, 0, 0, 0, 0])
+        .await
+        .unwrap();
+    let mut associate_reply = [0u8; 10];
+    control.read_exact(&mut associate_reply).await.unwrap();
+    assert_eq!(&associate_reply[..4], &[5, 0, 0, 1]);
+    let relay_address = SocketAddr::new(
+        std::net::IpAddr::V4(std::net::Ipv4Addr::new(
+            associate_reply[4],
+            associate_reply[5],
+            associate_reply[6],
+            associate_reply[7],
+        )),
+        u16::from_be_bytes([associate_reply[8], associate_reply[9]]),
+    );
+
+    let application_udp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mut request = vec![0, 0, 0, 4];
+    match target_address {
+        SocketAddr::V6(address) => request.extend_from_slice(&address.ip().octets()),
+        SocketAddr::V4(_) => panic!("test target must be IPv6"),
+    }
+    request.extend_from_slice(&target_address.port().to_be_bytes());
+    request.extend_from_slice(b"udp over IPv6");
+    application_udp
+        .send_to(&request, relay_address)
+        .await
+        .unwrap();
+
+    let mut response = [0u8; 256];
+    let (response_length, _) = timeout(
+        Duration::from_secs(5),
+        application_udp.recv_from(&mut response),
+    )
+    .await
+    .expect("SOCKS5 IPv6 UDP response timed out")
+    .unwrap();
+    let decoded = abp_node::socks5_udp::parse_datagram(&response[..response_length]).unwrap();
+    assert_eq!(decoded.host, "::1");
+    assert_eq!(decoded.port, target_address.port());
+    assert_eq!(decoded.payload, b"udp over IPv6");
+
+    drop(control);
+    socks_task.await.unwrap().unwrap();
+    target_task.await.unwrap();
+    server_task.await.unwrap().unwrap();
+}
+
+#[tokio::test]
 async fn forwards_tcp_data_only_to_an_explicitly_allowed_target() {
     let target_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let target_address = target_listener.local_addr().unwrap();
