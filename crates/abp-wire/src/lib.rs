@@ -102,10 +102,11 @@ impl Header {
         let stream_id = u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
         let payload_len = u32::from_be_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]);
         let payload_len_usize = payload_len as usize;
-        if payload_len_usize > max_payload {
+        let effective_max = max_payload.min(DEFAULT_MAX_PAYLOAD);
+        if payload_len_usize > effective_max {
             return Err(FrameError::PayloadTooLarge {
                 actual: payload_len_usize,
-                maximum: max_payload,
+                maximum: effective_max,
             });
         }
         Ok(Self {
@@ -253,6 +254,20 @@ mod tests {
             Err(FrameError::PayloadTooLarge {
                 actual: 4096,
                 maximum: 1024
+            })
+        );
+    }
+
+    #[test]
+    fn configured_limit_cannot_exceed_protocol_maximum() {
+        let mut header = Header::new(MessageType::Data, 0, 0).unwrap().encode();
+        let oversized = (DEFAULT_MAX_PAYLOAD as u32) + 1;
+        header[12..16].copy_from_slice(&oversized.to_be_bytes());
+        assert_eq!(
+            Header::decode(&header, usize::MAX),
+            Err(FrameError::PayloadTooLarge {
+                actual: oversized as usize,
+                maximum: DEFAULT_MAX_PAYLOAD
             })
         );
     }
