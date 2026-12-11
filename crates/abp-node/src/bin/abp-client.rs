@@ -1,4 +1,4 @@
-use abp_node::{client, tls};
+use abp_node::{client, resolve_socket_addr, tls};
 use anyhow::{Context, Result};
 use std::{env, net::SocketAddr};
 use zeroize::Zeroizing;
@@ -24,9 +24,9 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
-    let address: SocketAddr = option(&args, "--addr")?
-        .parse()
-        .context("invalid server address")?;
+    let address = resolve_socket_addr(&option(&args, "--addr")?)
+        .await
+        .context("invalid or unresolvable ABP server address")?;
     let server_name = option(&args, "--server-name")?;
     let ca = option(&args, "--ca")?;
     let message = args
