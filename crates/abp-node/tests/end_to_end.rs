@@ -5,6 +5,7 @@ use abp_node::{
     token_digest,
 };
 use rcgen::generate_simple_self_signed;
+use rustls_pki_types::pem::PemObject;
 use std::{collections::HashSet, net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -12,7 +13,6 @@ use tokio::{
     task::JoinHandle,
     time::timeout,
 };
-use rustls_pki_types::pem::PemObject;
 use tokio_rustls::{
     rustls::{
         self,
