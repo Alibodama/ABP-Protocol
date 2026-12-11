@@ -1,10 +1,16 @@
-use abp_node::{client, client::forward_socket, server::serve_connection, token_digest};
+use abp_node::{
+    client,
+    client::{forward_socket, socks5_forward_socket},
+    server::serve_connection,
+    token_digest,
+};
 use rcgen::generate_simple_self_signed;
-use std::{collections::HashSet, io::Cursor, net::SocketAddr, sync::Arc};
+use std::{collections::HashSet, io::Cursor, net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
     task::JoinHandle,
+    time::timeout,
 };
 use tokio_rustls::{
     rustls::{self, pki_types::CertificateDer, ClientConfig, RootCertStore, ServerConfig},
@@ -101,6 +107,96 @@ async fn server_rejects_wrong_authentication_token() {
     .await;
     assert!(result.is_err());
     assert!(server_task.await.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn rejects_tcp_destinations_not_in_the_server_allowlist() {
+    let target_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let target_address = target_listener.local_addr().unwrap();
+    let (abp_address, server_task, client_config) = start_server(HashSet::new()).await;
+
+    let local_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let local_address = local_listener.local_addr().unwrap();
+    let token = Arc::new(Zeroizing::new(String::from_utf8(TOKEN.to_vec()).unwrap()));
+    let forward_task = tokio::spawn(async move {
+        let (local_socket, _) = local_listener.accept().await.unwrap();
+        forward_socket(
+            local_socket,
+            abp_address,
+            "localhost",
+            client_config,
+            token,
+            target_address,
+        )
+        .await
+    });
+
+    let _application = TcpStream::connect(local_address).await.unwrap();
+    assert!(forward_task.await.unwrap().is_err());
+    assert!(server_task.await.unwrap().is_err());
+    assert!(
+        timeout(Duration::from_millis(100), target_listener.accept())
+            .await
+            .is_err(),
+        "the server must not connect to a target absent from its allowlist"
+    );
+}
+
+#[tokio::test]
+async fn socks5_connects_through_abp_to_an_allowlisted_target() {
+    let target_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let target_address = target_listener.local_addr().unwrap();
+    let target_task = tokio::spawn(async move {
+        let (mut socket, _) = target_listener.accept().await.unwrap();
+        let mut payload = [0u8; 18];
+        socket.read_exact(&mut payload).await.unwrap();
+        socket.write_all(&payload).await.unwrap();
+        socket.shutdown().await.unwrap();
+    });
+
+    let mut allowed = HashSet::new();
+    allowed.insert(target_address);
+    let (abp_address, server_task, client_config) = start_server(allowed).await;
+
+    let local_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let local_address = local_listener.local_addr().unwrap();
+    let token = Arc::new(Zeroizing::new(String::from_utf8(TOKEN.to_vec()).unwrap()));
+    let socks_task = tokio::spawn(async move {
+        let (local_socket, _) = local_listener.accept().await.unwrap();
+        socks5_forward_socket(
+            local_socket,
+            abp_address,
+            "localhost",
+            client_config,
+            token,
+        )
+        .await
+    });
+
+    let mut application = TcpStream::connect(local_address).await.unwrap();
+    application.write_all(&[5, 1, 0]).await.unwrap();
+    let mut method_reply = [0u8; 2];
+    application.read_exact(&mut method_reply).await.unwrap();
+    assert_eq!(method_reply, [5, 0]);
+
+    let port = target_address.port().to_be_bytes();
+    let request = [5, 1, 0, 1, 127, 0, 0, 1, port[0], port[1]];
+    application.write_all(&request).await.unwrap();
+    let mut connect_reply = [0u8; 10];
+    application.read_exact(&mut connect_reply).await.unwrap();
+    assert_eq!(&connect_reply[..4], &[5, 0, 0, 1]);
+
+    let payload = b"SOCKS5 through ABP";
+    assert_eq!(payload.len(), 18);
+    application.write_all(payload).await.unwrap();
+    let mut response = vec![0u8; payload.len()];
+    application.read_exact(&mut response).await.unwrap();
+    assert_eq!(&response, payload);
+    application.shutdown().await.unwrap();
+
+    socks_task.await.unwrap().unwrap();
+    target_task.await.unwrap();
+    server_task.await.unwrap().unwrap();
 }
 
 #[tokio::test]

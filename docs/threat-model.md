@@ -19,11 +19,13 @@ The client must trust the configured CA certificate and use the correct server D
 
 ## Forwarding controls
 
-The client requests a literal IP:port using an Open frame. The server connects only when the exact SocketAddr exists in ABP_ALLOWED_TARGETS. DNS hostnames are not accepted, reducing DNS rebinding and arbitrary-host open-proxy exposure. A misconfigured allowlist can still expose sensitive internal services; operators must allowlist only necessary destinations and protect the ABP server.
+The client requests a literal IP:port using an Open frame. The server connects only when the exact SocketAddr exists in ABP_ALLOWED_TARGETS. DNS hostnames are resolved locally by the optional SOCKS5 client and are not sent to the server. A misconfigured allowlist can still expose sensitive internal services; operators must allowlist only necessary destinations and protect the ABP server.
+
+The local SOCKS5 listener has no password authentication. An attacker who can access that listener may use any destination the server allowlist permits. Keep it bound to loopback unless another authentication/access-control layer is configured.
 
 ## Residual risks
 
-1. The TCP forwarder is not a system-wide VPN and does not implement IP routing, DNS proxying, or UDP.
+1. The TCP forwarder and SOCKS5 client are not a system-wide VPN and do not implement IP routing or UDP.
 2. The application token is shared among all clients and cannot be individually revoked.
 3. There is no per-IP rate limit, per-user quota, or persistent operational audit log.
 4. Endpoint compromise, stolen server private keys, compromised trust roots, and token theft are not mitigated.

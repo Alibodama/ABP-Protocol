@@ -1,6 +1,6 @@
 # ABP Protocol
 
-**ALIBODAMA Protocol (ABP)** is an independent, open-source networking protocol project maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its first working data-plane milestone is a TLS 1.3 protected ABP/1 TCP port forward with explicit server-side destination allowlisting.
+**ALIBODAMA Protocol (ABP)** is an independent, open-source networking protocol project maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT proxy.
 
 [فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Installation](docs/installation.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
 
@@ -8,21 +8,22 @@
 
 - Rust workspace with framing, crypto-foundation, and TCP-node crates.
 - Strict 16-byte ABP frame header, message-type validation, reserved-bit validation, exact-length validation, and a hard 1 MiB payload ceiling.
-- TCP server, command-line echo client, and local TCP forwarder.
+- TLS 1.3 TCP server, command-line echo client, fixed-target local TCP forwarder, and local SOCKS5 CONNECT proxy.
 - TLS 1.3 only, with normal certificate-chain and server-name verification by the client.
 - Application-level bearer-token authentication inside the encrypted TLS session. Tokens must contain at least 32 bytes; the server keeps a SHA-256 digest and compares it in constant time.
 - Data echo, Ping/Pong, Open/OpenOk, and Close frames.
 - TCP byte-stream forwarding to literal IP:port destinations explicitly allowlisted by the server administrator.
+- SOCKS5 no-authentication CONNECT support; domain names are resolved by the client and the resulting literal IP:port is still checked against the server allowlist.
 - Bounded connection count, bounded TLS handshake time, frame timeouts, and graceful Ctrl+C listener shutdown.
-- Automated formatting, Clippy, unit, integration, and release-build checks on Linux, Windows, and macOS.
+- Automated formatting, Clippy, unit, integration, dependency-audit, and release-build checks on Linux, Windows, and macOS.
 
-The forwarder is a per-port TCP relay, not a system-wide VPN. It does not create TUN/TAP interfaces, intercept device traffic, route IP packets, proxy arbitrary UDP, or provide a DNS service.
+The forwarder and SOCKS5 client provide TCP connections, not a system-wide VPN. They do not create TUN/TAP interfaces, intercept device traffic, route IP packets, or proxy arbitrary UDP. The SOCKS5 listener has no local password authentication; bind it to loopback unless a separate access-control layer is configured.
 
 ## Workspace
 
 - `abp-wire`: protocol frame codec and validation.
 - `abp-crypto`: experimental ordered ChaCha20-Poly1305 record primitive. It is not currently wired into the TCP node; TLS 1.3 protects the working transport.
-- `abp-node`: TLS 1.3 TCP server, echo client, local TCP forwarder, authentication, and integration tests.
+- `abp-node`: TLS 1.3 TCP server, echo client, fixed-target forwarder, SOCKS5 CONNECT proxy, authentication, and integration tests.
 
 ## Build
 
@@ -37,13 +38,27 @@ cargo build --workspace --bins --release
 
 ## Run a local echo test server
 
-Create a self-signed certificate for localhost (OpenSSL required):
+Create a test CA and a server certificate signed by it (OpenSSL required). For real deployments, use a certificate from a trusted public CA.
 
 ```bash
 openssl req -x509 -newkey rsa:3072 -nodes \
-  -keyout server.key.pem -out server.crt.pem -days 90 \
-  -subj "/CN=localhost" \
-  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+  -keyout ca.key.pem -out ca.crt.pem -days 365 \
+  -subj "/CN=ABP Test Root CA" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign"
+
+openssl req -new -newkey rsa:2048 -nodes \
+  -keyout server.key.pem -out server.csr.pem -subj "/CN=localhost"
+
+cat > server.ext <<'EOF'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:localhost,IP:127.0.0.1
+EOF
+
+openssl x509 -req -in server.csr.pem -CA ca.crt.pem -CAkey ca.key.pem \
+  -CAcreateserial -out server.crt.pem -days 90 -sha256 -extfile server.ext
 ```
 
 In one terminal, generate a high-entropy token and start the server:
@@ -54,13 +69,13 @@ cargo run --release -p abp-node --bin abp-server -- \
   --listen 127.0.0.1:8443 --cert server.crt.pem --key server.key.pem
 ```
 
-In a second terminal, use the exact same token and trust the server certificate:
+In a second terminal, use the exact same token and trust the test CA certificate:
 
 ```bash
 export ABP_TOKEN="paste-the-same-random-token-here"
 cargo run --release -p abp-node --bin abp-client -- \
   --addr 127.0.0.1:8443 --server-name localhost \
-  --ca server.crt.pem --message "hello from ABP"
+  --ca ca.crt.pem --message "hello from ABP"
 ```
 
 The client prints the echoed payload.
@@ -73,7 +88,7 @@ The server administrator must explicitly allow each remote destination as a lite
 export ABP_ALLOWED_TARGETS="TARGET_IP:PORT"
 ```
 
-Start the server as above. On the client machine, use the same ABP_TOKEN and run:
+On the client machine, use the same ABP_TOKEN and run:
 
 ```bash
 cargo run --release -p abp-node --bin abp-forward -- \
@@ -82,16 +97,40 @@ cargo run --release -p abp-node --bin abp-forward -- \
   --remote TARGET_IP:PORT
 ```
 
-Applications on that machine can connect to 127.0.0.1:18080; their TCP bytes are forwarded through the authenticated ABP connection to the single configured destination. The destination must exactly match an entry in ABP_ALLOWED_TARGETS on the server. Multiple destinations may be listed as comma-separated IP:port entries, but this CLI forwarder selects only one target per listener.
+Applications on that machine can connect to 127.0.0.1:18080; their TCP bytes are forwarded through the authenticated ABP connection to the single configured destination. The destination must exactly match an entry in ABP_ALLOWED_TARGETS on the server.
+
+## Run a local SOCKS5 proxy
+
+The server administrator may allow several destination IP:port entries, comma-separated:
+
+```bash
+export ABP_ALLOWED_TARGETS="203.0.113.25:443,198.51.100.10:80"
+```
+
+On the client machine:
+
+```bash
+export ABP_TOKEN="paste-the-same-random-token-here"
+cargo run --release -p abp-node --bin abp-socks -- \
+  --local 127.0.0.1:1080 --addr vpn.example.com:8443 \
+  --server-name vpn.example.com --ca trusted-ca.pem
+```
+
+Configure an application to use SOCKS5 at 127.0.0.1 port 1080. Only the SOCKS5 CONNECT command is supported; BIND and UDP ASSOCIATE are not. The local SOCKS5 listener uses no local password authentication, so keep it bound to 127.0.0.1. Domain names are resolved by the client before the Open request; DNS queries therefore use the client's normal resolver and are not sent through ABP. The server receives a literal IP:port and enforces its exact allowlist.
 
 For a deployed server, use a certificate issued by a CA the client trusts, use the certificate's DNS name as --server-name, and protect the private key and token with OS secret-management facilities. Never disable certificate verification.
+
+## Linux service deployment
+
+A hardened example systemd template and setup guide are available in [systemd/](systemd/README.md). Review the service account, certificate permissions, environment file, and destination allowlist on the target host before enabling it.
 
 ## Current limitations
 
 - Only TCP is implemented; UDP and QUIC are not.
-- The forwarder is a fixed-target local TCP port forward, not a SOCKS proxy or system-wide IP tunnel.
+- SOCKS5 supports unauthenticated CONNECT only and must remain on loopback unless separately protected.
+- Neither the forwarder nor SOCKS5 proxy is a system-wide IP tunnel or VPN.
 - The server uses a shared high-entropy bearer token; user identities, token rotation, revocation, and a management API do not yet exist.
-- No Android VPNService app, Windows GUI, Linux TUN client, macOS Network Extension client, or manager exists yet.
+- No Android VPNService app, Windows GUI, Linux TUN client, macOS Network Extension client, or manager exists yet. The Rust command-line binaries do build for Windows and macOS.
 - The standalone ABP record primitive is experimental and not used by the working TLS-protected TCP path.
 - The project has not undergone an independent security audit.
 

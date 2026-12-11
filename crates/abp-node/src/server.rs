@@ -1,6 +1,6 @@
 use crate::{
     protocol::{read_frame, write_frame},
-    token_digest,
+    token_digest, MAX_TOKEN_LEN, MIN_TOKEN_LEN,
 };
 use abp_wire::{Frame, MessageType};
 use anyhow::{bail, Context, Result};
@@ -85,14 +85,15 @@ pub async fn serve_connection(
     if auth.header.message_type != MessageType::Auth || auth.header.stream_id != 0 {
         bail!("expected ABP authentication frame");
     }
-    if auth.payload.is_empty() || auth.payload.len() > 512 {
+    if auth.payload.len() < MIN_TOKEN_LEN || auth.payload.len() > MAX_TOKEN_LEN {
         auth.payload.zeroize();
         send_error(&mut stream, b"authentication failed").await?;
         bail!("authentication failed");
     }
 
-    let presented = token_digest(&auth.payload)?;
+    let presented_result = token_digest(&auth.payload);
     auth.payload.zeroize();
+    let presented = presented_result.context("validating bearer token")?;
     let authenticated = bool::from(expected_token_hash[..].ct_eq(&presented[..]));
     if !authenticated {
         send_error(&mut stream, b"authentication failed").await?;

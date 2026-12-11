@@ -16,14 +16,29 @@ cargo build --workspace --bins --release
 
 ## Local server certificate
 
-Generate a certificate with a Subject Alternative Name for localhost:
+For a local test, generate a test CA and a separate server certificate with a Subject Alternative Name:
 
 ```bash
-openssl req -x509 -newkey rsa:3072 -nodes \
-  -keyout server.key.pem -out server.crt.pem -days 90 \
-  -subj "/CN=localhost" \
-  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+openssl req -x509 -newkey rsa:3072 -nodes -keyout ca.key.pem \
+  -out ca.crt.pem -days 365 -subj "/CN=ABP Test Root CA" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign"
+
+openssl req -new -newkey rsa:2048 -nodes -keyout server.key.pem \
+  -out server.csr.pem -subj "/CN=localhost"
+
+cat > server.ext <<'EOF'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:localhost,IP:127.0.0.1
+EOF
+
+openssl x509 -req -in server.csr.pem -CA ca.crt.pem -CAkey ca.key.pem \
+  -CAcreateserial -out server.crt.pem -days 90 -sha256 -extfile server.ext
 ```
+
+For real deployments, use a certificate issued by a CA trusted by client devices.
 
 ## Start an echo server
 
@@ -39,10 +54,10 @@ In another terminal, set ABP_TOKEN to the same value and run the echo client:
 export ABP_TOKEN="paste-the-same-random-token-here"
 cargo run --release -p abp-node --bin abp-client -- \
   --addr 127.0.0.1:8443 --server-name localhost \
-  --ca server.crt.pem --message "hello from ABP"
+  --ca ca.crt.pem --message "hello from ABP"
 ```
 
-## Run a TCP port forward
+## Run a fixed-target TCP port forward
 
 The server administrator must explicitly allow each remote destination. Use literal IP:port values only; hostnames are not accepted. On the server:
 
@@ -63,12 +78,31 @@ cargo run --release -p abp-node --bin abp-forward -- \
   --remote REPLACE_WITH_TARGET_IP:PORT
 ```
 
-Connections to 127.0.0.1:18080 are forwarded to the selected target through the authenticated ABP connection. The target must exactly match one of the server's allowlist entries. Multiple server targets may be comma-separated, but one forwarder process uses one remote target.
+Connections to 127.0.0.1:18080 are forwarded to the selected target through the authenticated ABP connection. The target must exactly match one of the server's allowlist entries.
+
+## Run a local SOCKS5 proxy
+
+The server may allow multiple destinations as comma-separated literal IP:port entries:
+
+```bash
+export ABP_ALLOWED_TARGETS="203.0.113.25:443,198.51.100.10:80"
+```
+
+On the client machine:
+
+```bash
+export ABP_TOKEN="paste-the-same-random-token-here"
+cargo run --release -p abp-node --bin abp-socks -- \
+  --local 127.0.0.1:1080 --addr vpn.example.com:8443 \
+  --server-name vpn.example.com --ca trusted-ca.pem
+```
+
+Set the application proxy to SOCKS5 at 127.0.0.1:1080. The listener supports no-authentication CONNECT only, not BIND or UDP ASSOCIATE. It has no local password authentication, so bind it to loopback. Domain names are resolved by the client; DNS requests use the client's normal resolver and are not carried inside ABP. The selected IP:port is still checked against ABP_ALLOWED_TARGETS on the server.
 
 ## Linux service deployment
 
-The server binary can be installed with `cargo install --path crates/abp-node --bin abp-server` after a reviewed release build. For production, run it under a dedicated unprivileged service account and a system service manager, supply credentials via root-readable environment files or an OS secret manager, restrict network exposure, and protect the certificate private key. A ready-made systemd unit is not included yet.
+The server binary can be installed with `cargo install --path crates/abp-node --bin abp-server` after a reviewed release build. For production, run it under a dedicated unprivileged service account and a system service manager, supply credentials via root-readable environment files or an OS secret manager, restrict network exposure, and protect the certificate private key. A hardened example systemd template is in [systemd/abp-server@.service](../systemd/abp-server@.service), with setup guidance in [systemd/README.md](../systemd/README.md). Review it for your distribution before deployment.
 
 ## Important limitation
 
-This release provides an allowlisted TCP port forward, not a system-wide VPN. It does not create a TUN/TAP device, route IP packets, intercept device traffic, proxy arbitrary UDP, or provide a DNS service.
+This release provides allowlisted TCP forwarding and a local SOCKS5 CONNECT proxy, not a system-wide VPN. It does not create a TUN/TAP device, route IP packets, intercept device traffic, or proxy UDP.

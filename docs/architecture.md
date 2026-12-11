@@ -5,7 +5,7 @@
 ```text
 Local application TCP socket
           |
-      abp-forward
+    abp-forward or abp-socks
           |
       TCP socket
           |
@@ -24,7 +24,7 @@ Local application TCP socket
 
 - `abp-wire` owns the fixed frame header, message identifiers, and strict payload parsing.
 - `abp-crypto` contains an experimental ChaCha20-Poly1305 ordered-record primitive. It is not used by the current TCP profile.
-- `abp-node` owns TLS configuration, TCP connection handling, token authentication, echo and forwarding modes, client/server binaries, and integration tests.
+- `abp-node` owns TLS configuration, TCP connection handling, token authentication, echo and forwarding modes, fixed-target and SOCKS5 client binaries, server binary, and integration tests.
 
 ## Security boundary
 
@@ -32,10 +32,12 @@ The working transport delegates key agreement, transcript authentication, traffi
 
 ## Forwarding and resource controls
 
-The server only connects to literal IP:port values listed in ABP_ALLOWED_TARGETS; this avoids accepting arbitrary hostnames and reduces open-proxy and DNS-rebinding risks. The server limits concurrent connections to 128, the TLS handshake and target connect to 10 seconds, frame/stream I/O to 300 seconds, and each payload to 1 MiB. The current alpha supports stream ID 0 only.
+The server only connects to literal IP:port values listed in ABP_ALLOWED_TARGETS; this avoids accepting arbitrary hostnames at the server and reduces open-proxy and DNS-rebinding risks. SOCKS5 domain names are resolved on the client; the resulting IP:port must still be allowlisted by the server. The SOCKS5 listener has no password authentication and should bind to loopback.
+
+The server limits concurrent connections to 128, the TLS handshake and target connect to 10 seconds, frame/stream I/O to 300 seconds, and each payload to 1 MiB. The current alpha supports stream ID 0 only.
 
 A production service will also need per-user quotas, per-IP rate limiting, a credential lifecycle, abuse monitoring, service hardening, and a reviewed deployment profile.
 
 ## Planned evolution
 
-Next implement a stable identity and credential model, then a multi-destination proxy interface and system-specific clients. System-wide VPN clients require TUN/TAP or platform VPN APIs and are separate from this TCP forwarder. UDP and QUIC remain separate transport design decisions and must not be added without tests for congestion, flow control, loss, replay, and connection migration.
+Next implement a stable identity and credential model, then system-specific clients. System-wide VPN clients require TUN/TAP or platform VPN APIs and are separate from this TCP forwarder. UDP and QUIC remain separate transport design decisions and must not be added without tests for congestion, flow control, loss, replay, and connection migration.

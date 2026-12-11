@@ -5,10 +5,14 @@ use crate::{
 };
 use abp_wire::{Frame, MessageType};
 use anyhow::{bail, Context, Result};
-use std::{net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    sync::Arc,
+    time::Duration,
+};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    net::TcpStream,
+    net::{lookup_host, TcpStream},
     time::timeout,
 };
 use tokio_rustls::{client::TlsStream, rustls::ClientConfig, TlsConnector};
@@ -17,6 +21,7 @@ use zeroize::{Zeroize, Zeroizing};
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const OPERATION_TIMEOUT: Duration = Duration::from_secs(30);
 const STREAM_TIMEOUT: Duration = Duration::from_secs(300);
+const SOCKS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const RELAY_CHUNK_SIZE: usize = 16 * 1024;
 
 async fn connect_authenticated(
@@ -49,6 +54,25 @@ async fn connect_authenticated(
         MessageType::AuthOk if response.header.stream_id == 0 => Ok(stream),
         MessageType::Error => bail!("ABP server rejected authentication"),
         _ => bail!("unexpected response to ABP authentication"),
+    }
+}
+
+async fn open_forward_stream(
+    server_address: SocketAddr,
+    server_name_text: &str,
+    config: Arc<ClientConfig>,
+    token: &[u8],
+    remote_target: SocketAddr,
+) -> Result<TlsStream<TcpStream>> {
+    let mut tls =
+        connect_authenticated(server_address, server_name_text, config, token).await?;
+    let target_text = remote_target.to_string().into_bytes();
+    send_limited(&mut tls, &Frame::new(MessageType::Open, 0, target_text)?).await?;
+    let open_response = read_limited(&mut tls).await?;
+    match open_response.header.message_type {
+        MessageType::OpenOk => Ok(tls),
+        MessageType::Error => bail!("ABP server denied the target or could not connect"),
+        _ => bail!("unexpected response to ABP Open"),
     }
 }
 
@@ -92,21 +116,166 @@ pub async fn forward_socket(
     token: Arc<Zeroizing<String>>,
     remote_target: SocketAddr,
 ) -> Result<()> {
+    let tls = open_forward_stream(
+        server_address,
+        server_name_text,
+        config,
+        token.as_bytes(),
+        remote_target,
+    )
+    .await?;
+    relay_stream(local, tls).await
+}
+
+/// Handles one unauthenticated SOCKS5 CONNECT request over a local TCP socket,
+/// then forwards it through an authenticated ABP connection. Bind the listener
+/// to loopback unless a separate local access-control mechanism is configured.
+pub async fn socks5_forward_socket(
+    mut local: TcpStream,
+    server_address: SocketAddr,
+    server_name_text: &str,
+    config: Arc<ClientConfig>,
+    token: Arc<Zeroizing<String>>,
+) -> Result<()> {
     local
         .set_nodelay(true)
         .context("enabling local TCP_NODELAY")?;
-    let mut tls =
-        connect_authenticated(server_address, server_name_text, config, token.as_bytes()).await?;
+    let remote_target = read_socks5_target(&mut local).await?;
 
-    let target_text = remote_target.to_string().into_bytes();
-    send_limited(&mut tls, &Frame::new(MessageType::Open, 0, target_text)?).await?;
-    let open_response = read_limited(&mut tls).await?;
-    match open_response.header.message_type {
-        MessageType::OpenOk => {}
-        MessageType::Error => bail!("ABP server denied the target or could not connect"),
-        _ => bail!("unexpected response to ABP Open"),
+    let tls = match open_forward_stream(
+        server_address,
+        server_name_text,
+        config,
+        token.as_bytes(),
+        remote_target,
+    )
+    .await
+    {
+        Ok(tls) => tls,
+        Err(error) => {
+            let _ = send_socks5_reply(&mut local, 0x01).await;
+            return Err(error);
+        }
+    };
+
+    send_socks5_reply(&mut local, 0x00).await?;
+    relay_stream(local, tls).await
+}
+
+async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
+    let mut greeting = [0u8; 2];
+    read_local_exact(local, &mut greeting).await?;
+    if greeting[0] != 5 || greeting[1] == 0 {
+        send_socks5_method_reply(local, 0xff).await?;
+        bail!("invalid SOCKS5 greeting");
     }
 
+    let mut methods = vec![0u8; greeting[1] as usize];
+    read_local_exact(local, &mut methods).await?;
+    if !methods.contains(&0x00) {
+        send_socks5_method_reply(local, 0xff).await?;
+        bail!("SOCKS5 client does not offer no-authentication mode");
+    }
+    send_socks5_method_reply(local, 0x00).await?;
+
+    let mut request = [0u8; 4];
+    read_local_exact(local, &mut request).await?;
+    if request[0] != 5 || request[2] != 0 {
+        send_socks5_reply(local, 0x01).await?;
+        bail!("invalid SOCKS5 request header");
+    }
+    if request[1] != 0x01 {
+        send_socks5_reply(local, 0x07).await?;
+        bail!("only SOCKS5 CONNECT is supported");
+    }
+
+    let target = match request[3] {
+        0x01 => {
+            let mut address = [0u8; 4];
+            read_local_exact(local, &mut address).await?;
+            let port = read_socks5_port(local).await?;
+            SocketAddr::new(IpAddr::V4(Ipv4Addr::from(address)), port)
+        }
+        0x04 => {
+            let mut address = [0u8; 16];
+            read_local_exact(local, &mut address).await?;
+            let port = read_socks5_port(local).await?;
+            SocketAddr::new(IpAddr::V6(Ipv6Addr::from(address)), port)
+        }
+        0x03 => {
+            let mut length = [0u8; 1];
+            read_local_exact(local, &mut length).await?;
+            if length[0] == 0 || length[0] > 253 {
+                send_socks5_reply(local, 0x08).await?;
+                bail!("invalid SOCKS5 domain-name length");
+            }
+            let mut domain_bytes = vec![0u8; length[0] as usize];
+            read_local_exact(local, &mut domain_bytes).await?;
+            let domain = std::str::from_utf8(&domain_bytes)
+                .context("SOCKS5 domain name is not valid UTF-8")?;
+            let port = read_socks5_port(local).await?;
+            let mut addresses = timeout(
+                SOCKS_HANDSHAKE_TIMEOUT,
+                lookup_host((domain, port)),
+            )
+            .await
+            .context("resolving SOCKS5 destination timed out")?
+            .context("resolving SOCKS5 destination")?;
+            match addresses.next() {
+                Some(address) => address,
+                None => {
+                    send_socks5_reply(local, 0x04).await?;
+                    bail!("SOCKS5 destination could not be resolved");
+                }
+            }
+        }
+        _ => {
+            send_socks5_reply(local, 0x08).await?;
+            bail!("unsupported SOCKS5 address type");
+        }
+    };
+
+    if target.port() == 0 {
+        send_socks5_reply(local, 0x08).await?;
+        bail!("SOCKS5 destination port must be non-zero");
+    }
+    Ok(target)
+}
+
+async fn read_socks5_port(local: &mut TcpStream) -> Result<u16> {
+    let mut bytes = [0u8; 2];
+    read_local_exact(local, &mut bytes).await?;
+    Ok(u16::from_be_bytes(bytes))
+}
+
+async fn read_local_exact(local: &mut TcpStream, buffer: &mut [u8]) -> Result<()> {
+    timeout(
+        SOCKS_HANDSHAKE_TIMEOUT,
+        local.read_exact(buffer),
+    )
+    .await
+    .context("SOCKS5 handshake timed out")?
+    .context("reading SOCKS5 handshake")?;
+    Ok(())
+}
+
+async fn send_socks5_method_reply(local: &mut TcpStream, method: u8) -> Result<()> {
+    timeout(SOCKS_HANDSHAKE_TIMEOUT, local.write_all(&[5, method]))
+        .await
+        .context("writing SOCKS5 method reply timed out")?
+        .context("writing SOCKS5 method reply")
+}
+
+async fn send_socks5_reply(local: &mut TcpStream, reply: u8) -> Result<()> {
+    let response = [5, reply, 0, 1, 0, 0, 0, 0, 0, 0];
+    timeout(SOCKS_HANDSHAKE_TIMEOUT, local.write_all(&response))
+        .await
+        .context("writing SOCKS5 connection reply timed out")?
+        .context("writing SOCKS5 connection reply")
+}
+
+async fn relay_stream(local: TcpStream, tls: TlsStream<TcpStream>) -> Result<()> {
+    local.set_nodelay(true).context("enabling local TCP_NODELAY")?;
     let (mut local_reader, mut local_writer) = tokio::io::split(local);
     let (mut tls_reader, mut tls_writer) = tokio::io::split(tls);
     let mut buffer = [0u8; RELAY_CHUNK_SIZE];

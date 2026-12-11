@@ -10,6 +10,10 @@
 - The server limits connections to 128, handshakes and target connects to 10 seconds, frame/stream I/O to 300 seconds, and frame payloads to 1 MiB.
 - Frame parsing rejects invalid magic/version/type, reserved flags, invalid lengths, trailing bytes, and unsupported stream IDs.
 
+## Local SOCKS5 boundary
+
+The SOCKS5 listener supports no-authentication CONNECT only. It has no local password or user authentication and must bind to loopback unless another local access-control mechanism is applied. Domain names are resolved on the client; the selected literal IP:port is still checked by the server allowlist. SOCKS5 BIND and UDP ASSOCIATE are not implemented.
+
 ## Experimental separate record primitive
 
 The abp-crypto crate provides a ChaCha20-Poly1305 ordered-record primitive with direction-bound AAD and sequence checks. It is currently not integrated into abp-node. Its caller must provide unique directional keys and nonce prefixes. Do not use it as a deployable channel.
@@ -18,7 +22,7 @@ The abp-crypto crate provides a ChaCha20-Poly1305 ordered-record primitive with 
 
 - Per-user identities, authorization policies, token rotation, token revocation, and multi-user management.
 - Mutual TLS client certificates.
-- System-wide IP packet forwarding, TUN/TAP integration, route management, DNS handling, UDP/QUIC transports, or Android/Windows/macOS graphical clients.
+- System-wide IP packet forwarding, TUN/TAP integration, route management, DNS proxying, UDP/QUIC transports, or Android/Windows/macOS graphical clients.
 - Per-peer rate limiting, quotas, distributed abuse controls, and operational monitoring.
 - Independent security audit, formal protocol analysis, or penetration testing.
 

@@ -7,9 +7,10 @@
 - [x] TLS 1.3 TCP server and authenticated command-line client.
 - [x] Server certificate validation and high-entropy bearer-token authentication.
 - [x] Data echo, Ping/Pong, Open/OpenOk, and Close messages.
-- [x] Local TCP forwarder to explicit server-allowlisted literal IP:port destinations.
+- [x] Local fixed-target TCP forwarder with exact server-side allowlisting.
+- [x] Local SOCKS5 no-auth CONNECT client using the same ABP allowlist.
 - [x] Unit and end-to-end tests for TLS client/server and TCP forwarding.
-- [x] CI formatting, Clippy, tests, and release binaries on Linux, Windows, and macOS.
+- [x] CI formatting, Clippy, tests, dependency audit, and release binaries on Linux, Windows, and macOS.
 - [ ] Independent protocol and security review.
 
 ## Alpha 0.2 — identity and control plane
