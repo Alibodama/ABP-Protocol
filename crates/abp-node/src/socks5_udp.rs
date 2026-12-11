@@ -54,7 +54,9 @@ pub fn parse_datagram(packet: &[u8]) -> Result<ParsedDatagram<'_>> {
         _ => bail!("unsupported SOCKS5 UDP address type"),
     };
 
-    let port_end = offset.checked_add(2).ok_or_else(|| anyhow::anyhow!("SOCKS5 UDP length overflow"))?;
+    let port_end = offset
+        .checked_add(2)
+        .ok_or_else(|| anyhow::anyhow!("SOCKS5 UDP length overflow"))?;
     if packet.len() < port_end {
         bail!("truncated SOCKS5 UDP destination port");
     }
@@ -111,7 +113,10 @@ mod tests {
 
     #[test]
     fn parses_domain_socks_udp_datagram() {
-        let packet = [0, 0, 0, 3, 11, b'e', b'x', b'a', b'm', b'p', b'l', b'e', b'.', b'c', b'o', b'm', 0, 53, 1];
+        let packet = [
+            0, 0, 0, 3, 11, b'e', b'x', b'a', b'm', b'p', b'l', b'e', b'.', b'c', b'o', b'm', 0,
+            53, 1,
+        ];
         let parsed = parse_datagram(&packet).unwrap();
         assert_eq!(parsed.host, "example.com");
         assert_eq!(parsed.port, 53);
