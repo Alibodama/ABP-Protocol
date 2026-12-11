@@ -17,6 +17,8 @@ All notable changes to ABP are recorded here.
 
 ## Unreleased
 
+- Removed the archived `rustls-pemfile` crate and migrated PEM certificate/private-key parsing to `rustls-pki-types`.
+
 - Added a real TLS 1.3 TCP node with token authentication, echo client, allowlisted TCP forwarding, and SOCKS5 CONNECT client.
 - Added server deployment template and container packaging.
 - Committed the generated Cargo.lock and declared Rust 1.88 as the MSRV required by the resolved dependency set.
