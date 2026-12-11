@@ -125,7 +125,7 @@ cargo run --release -p abp-node --bin abp-socks -- \
   --server-name vpn.example.com --ca trusted-ca.pem
 ```
 
-Configure an application to use SOCKS5 at 127.0.0.1 port 1080. Only the SOCKS5 CONNECT command is supported; BIND and UDP ASSOCIATE are not. The local SOCKS5 listener uses no local password authentication and refuses non-loopback bind addresses. Domain names are resolved by the client before the Open request; DNS queries therefore use the client's normal resolver and are not sent through ABP. The server receives a literal IP:port and enforces its exact allowlist.
+Configure an application to use SOCKS5 at 127.0.0.1 port 1080. Only the SOCKS5 CONNECT command is supported; BIND and UDP ASSOCIATE are not. The local SOCKS5 listener uses no local password authentication and refuses non-loopback bind addresses. The fixed-target forwarder has the same loopback-only rule. Domain names are resolved by the client before the Open request; DNS queries therefore use the client's normal resolver and are not sent through ABP. The server receives a literal IP:port and enforces its exact allowlist.
 
 For a deployed server, use a certificate issued by a CA the client trusts, use the certificate's DNS name as --server-name, and protect the private key and token with OS secret-management facilities. Never disable certificate verification.
 
@@ -140,7 +140,7 @@ docker build -t alibodama/abp-server:0.1.0-alpha.1 .
 Provide the server token and certificate files at runtime; do not bake secrets into the image:
 
 ```bash
-docker run --rm --name abp-server -p 8443:8443 \
+docker run --rm --name abp-server --user "$(id -u):$(id -g)" -p 8443:8443 \
   --env ABP_SERVER_TOKEN \
   --env ABP_ALLOWED_TARGETS \
   --mount type=bind,src="$PWD/server.crt.pem",dst=/run/abp/server.crt.pem,readonly \
@@ -158,7 +158,7 @@ A hardened example systemd template and setup guide are available in [systemd/](
 ## Current limitations
 
 - Only TCP is implemented; UDP and QUIC are not.
-- SOCKS5 supports unauthenticated CONNECT only and must remain on loopback unless separately protected.
+- The forwarder and SOCKS5 local listeners do not authenticate local applications and are hard-restricted to loopback; SOCKS5 supports unauthenticated CONNECT only.
 - Neither the forwarder nor SOCKS5 proxy is a system-wide IP tunnel or VPN.
 - The server uses a shared high-entropy bearer token; user identities, token rotation, revocation, and a management API do not yet exist.
 - No Android VPNService app, Windows GUI, Linux TUN client, macOS Network Extension client, or manager exists yet. The Rust command-line binaries do build for Windows and macOS.
