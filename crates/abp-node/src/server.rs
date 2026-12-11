@@ -1,4 +1,7 @@
-use crate::{protocol::{read_frame, write_frame}, token_digest};
+use crate::{
+    protocol::{read_frame, write_frame},
+    token_digest,
+};
 use abp_wire::{Frame, MessageType};
 use anyhow::{bail, Context, Result};
 use std::{collections::HashSet, net::SocketAddr, sync::Arc, time::Duration};
@@ -112,8 +115,8 @@ pub async fn serve_connection(
         }
         match frame.header.message_type {
             MessageType::Open => {
-                let target_text = std::str::from_utf8(&frame.payload)
-                    .context("ABP Open target must be UTF-8")?;
+                let target_text =
+                    std::str::from_utf8(&frame.payload).context("ABP Open target must be UTF-8")?;
                 let target: SocketAddr = target_text
                     .parse()
                     .context("ABP Open target must be a literal IP socket address")?;
@@ -132,9 +135,14 @@ pub async fn serve_connection(
                         return Err(error).context("connecting to allowed target");
                     }
                 };
-                upstream.set_nodelay(true).context("setting upstream TCP_NODELAY")?;
-                send_frame(&mut stream, &Frame::new(MessageType::OpenOk, 0, Vec::new())?)
-                    .await?;
+                upstream
+                    .set_nodelay(true)
+                    .context("setting upstream TCP_NODELAY")?;
+                send_frame(
+                    &mut stream,
+                    &Frame::new(MessageType::OpenOk, 0, Vec::new())?,
+                )
+                .await?;
                 return relay(stream, upstream).await;
             }
             MessageType::Data => {
@@ -153,8 +161,7 @@ pub async fn serve_connection(
             }
             MessageType::Pong => {}
             MessageType::Close => {
-                send_frame(&mut stream, &Frame::new(MessageType::Close, 0, Vec::new())?)
-                    .await?;
+                send_frame(&mut stream, &Frame::new(MessageType::Close, 0, Vec::new())?).await?;
                 break;
             }
             _ => {

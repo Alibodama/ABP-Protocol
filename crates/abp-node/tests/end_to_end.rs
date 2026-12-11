@@ -1,9 +1,4 @@
-use abp_node::{
-    client,
-    client::forward_socket,
-    server::serve_connection,
-    token_digest,
-};
+use abp_node::{client, client::forward_socket, server::serve_connection, token_digest};
 use rcgen::generate_simple_self_signed;
 use std::{collections::HashSet, io::Cursor, net::SocketAddr, sync::Arc};
 use tokio::{
@@ -126,9 +121,7 @@ async fn forwards_tcp_data_only_to_an_explicitly_allowed_target() {
 
     let local_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let local_address = local_listener.local_addr().unwrap();
-    let token = Arc::new(Zeroizing::new(
-        String::from_utf8(TOKEN.to_vec()).unwrap(),
-    ));
+    let token = Arc::new(Zeroizing::new(String::from_utf8(TOKEN.to_vec()).unwrap()));
     let forward_task = tokio::spawn(async move {
         let (local_socket, _) = local_listener.accept().await.unwrap();
         forward_socket(

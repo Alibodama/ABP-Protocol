@@ -102,11 +102,7 @@ pub async fn forward_socket(
     .await?;
 
     let target_text = remote_target.to_string().into_bytes();
-    send_limited(
-        &mut tls,
-        &Frame::new(MessageType::Open, 0, target_text)?,
-    )
-    .await?;
+    send_limited(&mut tls, &Frame::new(MessageType::Open, 0, target_text)?).await?;
     let open_response = read_limited(&mut tls).await?;
     match open_response.header.message_type {
         MessageType::OpenOk => {}
