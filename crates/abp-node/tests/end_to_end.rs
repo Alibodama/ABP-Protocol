@@ -5,7 +5,7 @@ use abp_node::{
     token_digest,
 };
 use rcgen::generate_simple_self_signed;
-use std::{collections::HashSet, io::Cursor, net::SocketAddr, sync::Arc, time::Duration};
+use std::{collections::HashSet, net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -13,7 +13,11 @@ use tokio::{
     time::timeout,
 };
 use tokio_rustls::{
-    rustls::{self, pki_types::CertificateDer, ClientConfig, RootCertStore, ServerConfig},
+    rustls::{
+        self,
+        pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer},
+        ClientConfig, RootCertStore, ServerConfig,
+    },
     server::TlsAcceptor,
 };
 use zeroize::Zeroizing;
@@ -25,12 +29,10 @@ fn test_tls_configs() -> (Arc<ServerConfig>, Arc<ClientConfig>) {
     let cert_pem = certified.cert.pem();
     let key_pem = certified.signing_key.serialize_pem();
     let certs: Vec<CertificateDer<'static>> =
-        rustls_pemfile::certs(&mut Cursor::new(cert_pem.as_bytes()))
+        CertificateDer::pem_slice_iter(cert_pem.as_bytes())
             .collect::<Result<Vec<_>, _>>()
             .unwrap();
-    let key = rustls_pemfile::private_key(&mut Cursor::new(key_pem.as_bytes()))
-        .unwrap()
-        .unwrap();
+    let key: PrivateKeyDer<'static> = PrivateKeyDer::from_pem_slice(key_pem.as_bytes()).unwrap();
 
     let server = ServerConfig::builder_with_protocol_versions(&[&rustls::version::TLS13])
         .with_no_client_auth()
