@@ -21,7 +21,7 @@
 - Bounded connection count, bounded TLS handshake time, frame timeouts, and graceful Ctrl+C listener shutdown.
 - Automated formatting, Clippy, unit, integration, dependency-audit, and release-build checks on Linux, Windows, and macOS.
 
-The forwarder and SOCKS5 client provide TCP connections, not a system-wide VPN. They do not create TUN/TAP interfaces, intercept device traffic, route IP packets, or proxy arbitrary UDP. The SOCKS5 listener has no local password authentication; bind it to loopback unless a separate access-control layer is configured.
+The forwarder and SOCKS5 client provide TCP connections, not a system-wide VPN. They do not create TUN/TAP interfaces, intercept device traffic, route IP packets, or proxy arbitrary UDP. Neither local listener has client authentication; the binaries now reject non-loopback bind addresses. Keep them on 127.0.0.1 or [::1].
 
 ## Workspace
 
@@ -120,9 +120,31 @@ cargo run --release -p abp-node --bin abp-socks -- \
   --server-name vpn.example.com --ca trusted-ca.pem
 ```
 
-Configure an application to use SOCKS5 at 127.0.0.1 port 1080. Only the SOCKS5 CONNECT command is supported; BIND and UDP ASSOCIATE are not. The local SOCKS5 listener uses no local password authentication, so keep it bound to 127.0.0.1. Domain names are resolved by the client before the Open request; DNS queries therefore use the client's normal resolver and are not sent through ABP. The server receives a literal IP:port and enforces its exact allowlist.
+Configure an application to use SOCKS5 at 127.0.0.1 port 1080. Only the SOCKS5 CONNECT command is supported; BIND and UDP ASSOCIATE are not. The local SOCKS5 listener uses no local password authentication and refuses non-loopback bind addresses. Domain names are resolved by the client before the Open request; DNS queries therefore use the client's normal resolver and are not sent through ABP. The server receives a literal IP:port and enforces its exact allowlist.
 
 For a deployed server, use a certificate issued by a CA the client trusts, use the certificate's DNS name as --server-name, and protect the private key and token with OS secret-management facilities. Never disable certificate verification.
+
+## Run the server in Docker
+
+The repository includes a multi-stage Dockerfile for the ABP server (not a VPN client). Build it with:
+
+```bash
+docker build -t alibodama/abp-server:0.1.0-alpha.1 .
+```
+
+Provide the server token and certificate files at runtime; do not bake secrets into the image:
+
+```bash
+docker run --rm --name abp-server -p 8443:8443 \
+  --env ABP_SERVER_TOKEN \
+  --env ABP_ALLOWED_TARGETS \
+  --mount type=bind,src="$PWD/server.crt.pem",dst=/run/abp/server.crt.pem,readonly \
+  --mount type=bind,src="$PWD/server.key.pem",dst=/run/abp/server.key.pem,readonly \
+  alibodama/abp-server:0.1.0-alpha.1 \
+  --listen 0.0.0.0:8443 --cert /run/abp/server.crt.pem --key /run/abp/server.key.pem
+```
+
+Set `ABP_SERVER_TOKEN` in the invoking environment (for example from a secrets manager) and set `ABP_ALLOWED_TARGETS` to an explicit comma-separated list. Empty allowlists permit authentication and echo tests but no remote TCP forwarding. Review container resource limits and network exposure before deployment. The Dockerfile has not been validated on every container runtime.
 
 ## Linux service deployment
 
@@ -139,6 +161,8 @@ A hardened example systemd template and setup guide are available in [systemd/](
 - The project has not undergone an independent security audit.
 
 Do not use this alpha as a production VPN. See [SECURITY.md](SECURITY.md) and the [roadmap](docs/roadmap.md).
+
+Pre-release binary packages are produced by the tag-triggered [release workflow](.github/workflows/release.yml). No stable release is published until the documented 1.0 acceptance gates pass.
 
 ## License
 
