@@ -51,9 +51,15 @@ async fn connect_authenticated(
 
     let response = read_limited(&mut stream).await?;
     match response.header.message_type {
-        MessageType::AuthOk if response.header.stream_id == 0 => Ok(stream),
-        MessageType::Error => bail!("ABP server rejected authentication"),
-        _ => bail!("unexpected response to ABP authentication"),
+        MessageType::AuthOk
+            if response.header.stream_id == 0 && response.payload.as_slice() == b"ABP/1" =>
+        {
+            Ok(stream)
+        }
+        MessageType::Error if response.header.stream_id == 0 => {
+            bail!("ABP server rejected authentication")
+        }
+        _ => bail!("unexpected or malformed response to ABP authentication"),
     }
 }
 
@@ -69,9 +75,15 @@ async fn open_forward_stream(
     send_limited(&mut tls, &Frame::new(MessageType::Open, 0, target_text)?).await?;
     let open_response = read_limited(&mut tls).await?;
     match open_response.header.message_type {
-        MessageType::OpenOk => Ok(tls),
-        MessageType::Error => bail!("ABP server denied the target or could not connect"),
-        _ => bail!("unexpected response to ABP Open"),
+        MessageType::OpenOk
+            if open_response.header.stream_id == 0 && open_response.payload.is_empty() =>
+        {
+            Ok(tls)
+        }
+        MessageType::Error if open_response.header.stream_id == 0 => {
+            bail!("ABP server denied the target or could not connect")
+        }
+        _ => bail!("unexpected or malformed response to ABP Open"),
     }
 }
 
@@ -99,8 +111,11 @@ pub async fn exchange(
 
     send_limited(&mut stream, &Frame::new(MessageType::Close, 0, Vec::new())?).await?;
     let close_response = read_limited(&mut stream).await?;
-    if close_response.header.message_type != MessageType::Close {
-        bail!("ABP server did not acknowledge close");
+    if close_response.header.message_type != MessageType::Close
+        || close_response.header.stream_id != 0
+        || !close_response.payload.is_empty()
+    {
+        bail!("ABP server returned an invalid close acknowledgement");
     }
     Ok(response.payload)
 }
