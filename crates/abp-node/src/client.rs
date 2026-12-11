@@ -558,7 +558,9 @@ mod socks5_tests {
         let address = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.unwrap();
-            read_socks5_target(&mut socket).await
+            let result = read_socks5_target(&mut socket).await;
+            socket.shutdown().await.unwrap();
+            result
         });
 
         let mut client = TcpStream::connect(address).await.unwrap();
