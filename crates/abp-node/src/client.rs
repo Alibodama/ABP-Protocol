@@ -290,6 +290,7 @@ async fn read_socks5_request(local: &mut TcpStream) -> Result<Socks5Command> {
 }
 
 /// Backwards-compatible CONNECT-only parser used by the parser unit tests.
+#[cfg(test)]
 async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
     match read_socks5_request(local).await? {
         Socks5Command::Connect(target) => Ok(target),
