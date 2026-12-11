@@ -4,7 +4,7 @@ FROM rust:1.85-bookworm AS builder
 
 WORKDIR /src
 COPY . .
-RUN cargo build --locked --release -p abp-node --bin abp-server
+RUN cargo build --release -p abp-node --bin abp-server
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
