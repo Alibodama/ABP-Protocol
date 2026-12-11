@@ -36,7 +36,7 @@ pub async fn write_frame<S>(stream: &mut S, frame: &Frame) -> Result<()>
 where
     S: AsyncWrite + Unpin,
 {
-    let encoded = frame.encode().context("encoding ABP frame")?;
+    let encoded = Zeroizing::new(frame.encode().context("encoding ABP frame")?);
     stream
         .write_all(&encoded)
         .await
