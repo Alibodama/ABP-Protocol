@@ -10,8 +10,8 @@ pub mod server;
 pub mod tls;
 
 use anyhow::{bail, Context, Result};
-use std::{net::SocketAddr, time::Duration};
 use sha2::{Digest, Sha256};
+use std::{net::SocketAddr, time::Duration};
 use zeroize::Zeroizing;
 
 pub const MIN_TOKEN_LEN: usize = 32;
