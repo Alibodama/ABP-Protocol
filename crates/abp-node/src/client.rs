@@ -64,8 +64,7 @@ async fn open_forward_stream(
     token: &[u8],
     remote_target: SocketAddr,
 ) -> Result<TlsStream<TcpStream>> {
-    let mut tls =
-        connect_authenticated(server_address, server_name_text, config, token).await?;
+    let mut tls = connect_authenticated(server_address, server_name_text, config, token).await?;
     let target_text = remote_target.to_string().into_bytes();
     send_limited(&mut tls, &Frame::new(MessageType::Open, 0, target_text)?).await?;
     let open_response = read_limited(&mut tls).await?;
@@ -214,13 +213,10 @@ async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
             let domain = std::str::from_utf8(&domain_bytes)
                 .context("SOCKS5 domain name is not valid UTF-8")?;
             let port = read_socks5_port(local).await?;
-            let mut addresses = timeout(
-                SOCKS_HANDSHAKE_TIMEOUT,
-                lookup_host((domain, port)),
-            )
-            .await
-            .context("resolving SOCKS5 destination timed out")?
-            .context("resolving SOCKS5 destination")?;
+            let mut addresses = timeout(SOCKS_HANDSHAKE_TIMEOUT, lookup_host((domain, port)))
+                .await
+                .context("resolving SOCKS5 destination timed out")?
+                .context("resolving SOCKS5 destination")?;
             match addresses.next() {
                 Some(address) => address,
                 None => {
