@@ -28,7 +28,7 @@ Local application TCP socket
 
 ## Security boundary
 
-The working transport delegates key agreement, transcript authentication, traffic-key derivation, record protection, and server certificate proof to TLS 1.3 via rustls. ABP adds framing, bearer authorization, and an explicitly authorized TCP destination request inside that protected channel. The application token is not a replacement for server certificate verification.
+The working transport delegates key agreement, transcript authentication, traffic-key derivation, record protection, and server certificate proof to TLS 1.3 via rustls. ABP adds framing, bearer authorization, and an explicitly authorized TCP destination request inside that protected channel. The application token is not a replacement for server certificate verification. All client binaries accept an IP literal or DNS host:port for the server endpoint; DNS resolution is bounded by a timeout.
 
 ## Forwarding and resource controls
 
