@@ -10,7 +10,8 @@
 - [x] Local fixed-target TCP forwarder with exact server-side allowlisting.
 - [x] Local SOCKS5 no-auth CONNECT and UDP ASSOCIATE client using the same exact IP:port allowlist.
 - [x] Unit and end-to-end tests for TLS client/server, TCP forwarding, and SOCKS5 UDP datagram round trips.
-- [x] CI formatting, Clippy, tests, dependency audit, and release binaries on Linux, Windows, and macOS.
+- [x] Process-level integration test launches all four shipped CLI programs and verifies echo, TCP forwarding, SOCKS5 CONNECT, and UDP ASSOCIATE on Linux, Windows, and macOS.
+- [x] CI formatting, Clippy, unit/integration/process tests, dependency audit, MSRV, Docker smoke test, and release binaries on Linux, Windows, and macOS.
 - [ ] Independent protocol and security review.
 
 ## Alpha 0.2 — identity and control plane
