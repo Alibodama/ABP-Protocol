@@ -25,3 +25,5 @@ All notable changes to ABP are recorded here.
 - Enforced loopback-only binds for unauthenticated local proxy listeners.
 - Preserved independent TCP half-close behavior in the framed relay and added end-to-end coverage.
 - Added tag-triggered multi-platform pre-release packaging and SHA-256 checksums.
+- Migrated PEM parsing from archived `rustls-pemfile` to the maintained `rustls-pki-types` PEM APIs.
+- Added bounded DNS hostname resolution for the server `--addr` option in all client binaries.
