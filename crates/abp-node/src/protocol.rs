@@ -1,5 +1,6 @@
 use abp_wire::{Frame, FrameError, Header, DEFAULT_MAX_PAYLOAD, HEADER_LEN};
 use anyhow::{Context, Result};
+use zeroize::Zeroizing;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// Reads a complete ABP frame, validating its fixed header before allocating
@@ -20,7 +21,7 @@ where
         .checked_add(header.payload_len as usize)
         .ok_or(FrameError::LengthOverflow)?;
 
-    let mut encoded = Vec::with_capacity(total_len);
+    let mut encoded = Zeroizing::new(Vec::with_capacity(total_len));
     encoded.extend_from_slice(&header_bytes);
     encoded.resize(total_len, 0);
     stream

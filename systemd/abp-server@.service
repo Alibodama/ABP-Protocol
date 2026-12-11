@@ -1,0 +1,34 @@
+[Unit]
+Description=ABP TLS 1.3 TCP server instance %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=abp
+Group=abp
+EnvironmentFile=/etc/abp/%i.env
+ExecStart=/usr/local/bin/abp-server --listen ${ABP_LISTEN} --cert ${ABP_CERT} --key ${ABP_KEY}
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=15s
+KillSignal=SIGINT
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
