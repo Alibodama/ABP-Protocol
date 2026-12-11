@@ -134,6 +134,28 @@ mod tests {
     }
 
     #[test]
+    fn parses_ipv6_socks_udp_datagram() {
+        let mut packet = vec![0, 0, 0, 4];
+        packet.extend_from_slice(&Ipv6Addr::LOCALHOST.octets());
+        packet.extend_from_slice(&53u16.to_be_bytes());
+        packet.extend_from_slice(b"ipv6");
+        let parsed = parse_datagram(&packet).unwrap();
+        assert_eq!(parsed.host, "::1");
+        assert_eq!(parsed.port, 53);
+        assert_eq!(parsed.payload, b"ipv6");
+    }
+
+    #[test]
+    fn encodes_ipv6_response_datagram() {
+        let source: SocketAddr = "[2001:db8::53]:53".parse().unwrap();
+        let encoded = encode_datagram(source, b"answer").unwrap();
+        let parsed = parse_datagram(&encoded).unwrap();
+        assert_eq!(parsed.host, "2001:db8::53");
+        assert_eq!(parsed.port, 53);
+        assert_eq!(parsed.payload, b"answer");
+    }
+
+    #[test]
     fn rejects_fragmented_datagrams() {
         let packet = [0, 0, 1, 1, 127, 0, 0, 1, 0, 53];
         assert!(parse_datagram(&packet).is_err());
