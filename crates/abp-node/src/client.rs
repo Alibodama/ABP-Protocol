@@ -218,19 +218,18 @@ async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
                 }
             };
             let port = read_socks5_port(local).await?;
-            let mut addresses = match timeout(SOCKS_HANDSHAKE_TIMEOUT, lookup_host((domain, port)))
-                .await
-            {
-                Ok(Ok(addresses)) => addresses,
-                Ok(Err(error)) => {
-                    send_socks5_reply(local, 0x04).await?;
-                    return Err(error).context("resolving SOCKS5 destination");
-                }
-                Err(_) => {
-                    send_socks5_reply(local, 0x04).await?;
-                    bail!("resolving SOCKS5 destination timed out");
-                }
-            };
+            let mut addresses =
+                match timeout(SOCKS_HANDSHAKE_TIMEOUT, lookup_host((domain, port))).await {
+                    Ok(Ok(addresses)) => addresses,
+                    Ok(Err(error)) => {
+                        send_socks5_reply(local, 0x04).await?;
+                        return Err(error).context("resolving SOCKS5 destination");
+                    }
+                    Err(_) => {
+                        send_socks5_reply(local, 0x04).await?;
+                        bail!("resolving SOCKS5 destination timed out");
+                    }
+                };
             match addresses.next() {
                 Some(address) => address,
                 None => {
@@ -355,7 +354,6 @@ where
         .await
         .context("reading ABP frame timed out")?
 }
-
 
 #[cfg(test)]
 mod socks5_tests {
