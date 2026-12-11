@@ -1,6 +1,6 @@
 use anyhow::{bail, Context, Result};
-use std::{path::Path, sync::Arc};
 use rustls_pki_types::pem::PemObject;
+use std::{path::Path, sync::Arc};
 use tokio_rustls::rustls::{
     self,
     pki_types::{CertificateDer, PrivateKeyDer, ServerName},
