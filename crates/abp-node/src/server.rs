@@ -125,7 +125,7 @@ pub async fn serve_connection(
                     bail!("requested target is not in the server allowlist");
                 }
 
-                let mut upstream = match timeout(TARGET_CONNECT_TIMEOUT, TcpStream::connect(target))
+                let upstream = match timeout(TARGET_CONNECT_TIMEOUT, TcpStream::connect(target))
                     .await
                     .context("connecting to allowed target timed out")?
                 {
