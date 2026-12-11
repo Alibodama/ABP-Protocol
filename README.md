@@ -18,7 +18,7 @@
 - Rust workspace with framing, crypto-foundation, and TCP-node crates.
 - Strict 16-byte ABP frame header, message-type validation, reserved-bit validation, exact-length validation, and a hard 1 MiB payload ceiling.
 - TLS 1.3 TCP server, command-line echo client, fixed-target local TCP forwarder, and local SOCKS5 CONNECT proxy.
-- TLS 1.3 only, with normal certificate-chain and server-name verification by the client.
+- TLS 1.3 only, with normal certificate-chain and server-name verification by the client. Server endpoints in `--addr` accept either an IP literal or a DNS hostname with a port; DNS resolution is time-bounded.
 - Application-level bearer-token authentication inside the encrypted TLS session. Tokens must contain at least 32 bytes; the server keeps a SHA-256 digest and compares it in constant time.
 - Data echo, Ping/Pong, Open/OpenOk, and Close frames.
 - TCP byte-stream forwarding to literal IP:port destinations explicitly allowlisted by the server administrator.
