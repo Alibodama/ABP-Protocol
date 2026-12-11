@@ -55,7 +55,7 @@ jobs:
           sha256sum "abp-${{ matrix.asset }}.tar.gz" > "abp-${{ matrix.asset }}.sha256"
 
       - name: Upload packaged release
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: abp-${{ matrix.asset }}
           path: |
