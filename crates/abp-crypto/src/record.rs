@@ -58,8 +58,8 @@ impl RecordSealer {
             .ok_or(RecordError::CounterExhausted)?;
         let nonce = make_nonce(self.nonce_prefix, sequence);
         let aad = make_aad(self.direction, sequence);
-        let cipher = ChaCha20Poly1305::new_from_slice(&self.key[..])
-            .map_err(|_| RecordError::InvalidKey)?;
+        let cipher =
+            ChaCha20Poly1305::new_from_slice(&self.key[..]).map_err(|_| RecordError::InvalidKey)?;
         let ciphertext = cipher
             .encrypt(
                 Nonce::from_slice(&nonce),
@@ -112,8 +112,8 @@ impl RecordOpener {
             .ok_or(RecordError::CounterExhausted)?;
         let nonce = make_nonce(self.nonce_prefix, received_sequence);
         let aad = make_aad(self.direction, received_sequence);
-        let cipher = ChaCha20Poly1305::new_from_slice(&self.key[..])
-            .map_err(|_| RecordError::InvalidKey)?;
+        let cipher =
+            ChaCha20Poly1305::new_from_slice(&self.key[..]).map_err(|_| RecordError::InvalidKey)?;
         let plaintext = cipher
             .decrypt(
                 Nonce::from_slice(&nonce),
