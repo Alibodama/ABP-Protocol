@@ -1,7 +1,6 @@
 use crate::{
     protocol::{read_frame, write_frame},
-    socks5_udp,
-    token_digest, MAX_TOKEN_LEN, MIN_TOKEN_LEN,
+    socks5_udp, token_digest, MAX_TOKEN_LEN, MIN_TOKEN_LEN,
 };
 use abp_wire::{Frame, MessageType};
 use anyhow::{bail, Context, Result};
@@ -208,7 +207,6 @@ pub async fn serve_connection(
     Ok(())
 }
 
-
 /// Relays SOCKS5 UDP datagrams inside the authenticated TLS connection.
 /// Every resolved target must be an exact IP:port entry in the server allowlist.
 async fn relay_udp<T>(tls: T, allowed_targets: Arc<HashSet<SocketAddr>>) -> Result<()>
@@ -296,13 +294,10 @@ async fn resolve_allowed_udp_target(
         bail!("requested UDP target is not in the server allowlist");
     }
 
-    let mut addresses = timeout(
-        Duration::from_secs(10),
-        lookup_host((host, port)),
-    )
-    .await
-    .context("resolving SOCKS5 UDP destination timed out")?
-    .context("resolving SOCKS5 UDP destination")?;
+    let mut addresses = timeout(Duration::from_secs(10), lookup_host((host, port)))
+        .await
+        .context("resolving SOCKS5 UDP destination timed out")?
+        .context("resolving SOCKS5 UDP destination")?;
 
     addresses
         .find(|address| allowed_targets.contains(address))
