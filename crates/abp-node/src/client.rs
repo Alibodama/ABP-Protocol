@@ -210,13 +210,27 @@ async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
             }
             let mut domain_bytes = vec![0u8; length[0] as usize];
             read_local_exact(local, &mut domain_bytes).await?;
-            let domain = std::str::from_utf8(&domain_bytes)
-                .context("SOCKS5 domain name is not valid UTF-8")?;
+            let domain = match std::str::from_utf8(&domain_bytes) {
+                Ok(domain) => domain,
+                Err(error) => {
+                    send_socks5_reply(local, 0x04).await?;
+                    return Err(error).context("SOCKS5 domain name is not valid UTF-8");
+                }
+            };
             let port = read_socks5_port(local).await?;
-            let mut addresses = timeout(SOCKS_HANDSHAKE_TIMEOUT, lookup_host((domain, port)))
+            let mut addresses = match timeout(SOCKS_HANDSHAKE_TIMEOUT, lookup_host((domain, port)))
                 .await
-                .context("resolving SOCKS5 destination timed out")?
-                .context("resolving SOCKS5 destination")?;
+            {
+                Ok(Ok(addresses)) => addresses,
+                Ok(Err(error)) => {
+                    send_socks5_reply(local, 0x04).await?;
+                    return Err(error).context("resolving SOCKS5 destination");
+                }
+                Err(_) => {
+                    send_socks5_reply(local, 0x04).await?;
+                    bail!("resolving SOCKS5 destination timed out");
+                }
+            };
             match addresses.next() {
                 Some(address) => address,
                 None => {
@@ -340,4 +354,79 @@ where
     timeout(OPERATION_TIMEOUT, read_frame(stream))
         .await
         .context("reading ABP frame timed out")?
+}
+
+
+#[cfg(test)]
+mod socks5_tests {
+    use super::*;
+    use tokio::net::TcpListener;
+
+    #[tokio::test]
+    async fn rejects_clients_that_do_not_offer_no_authentication() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            read_socks5_target(&mut socket).await
+        });
+
+        let mut client = TcpStream::connect(address).await.unwrap();
+        client.write_all(&[5, 1, 2]).await.unwrap();
+        let mut reply = [0u8; 2];
+        client.read_exact(&mut reply).await.unwrap();
+        assert_eq!(reply, [5, 0xff]);
+        assert!(server.await.unwrap().is_err());
+    }
+
+    #[tokio::test]
+    async fn invalid_utf8_domain_gets_a_socks5_host_unreachable_reply() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            read_socks5_target(&mut socket).await
+        });
+
+        let mut client = TcpStream::connect(address).await.unwrap();
+        client.write_all(&[5, 1, 0]).await.unwrap();
+        let mut method_reply = [0u8; 2];
+        client.read_exact(&mut method_reply).await.unwrap();
+        assert_eq!(method_reply, [5, 0]);
+
+        client
+            .write_all(&[5, 1, 0, 3, 1, 0xff, 0, 80])
+            .await
+            .unwrap();
+        let mut reply = [0u8; 10];
+        client.read_exact(&mut reply).await.unwrap();
+        assert_eq!(reply[0], 5);
+        assert_eq!(reply[1], 0x04);
+        assert!(server.await.unwrap().is_err());
+    }
+
+    #[tokio::test]
+    async fn rejects_zero_destination_port_with_address_error() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            read_socks5_target(&mut socket).await
+        });
+
+        let mut client = TcpStream::connect(address).await.unwrap();
+        client.write_all(&[5, 1, 0]).await.unwrap();
+        let mut method_reply = [0u8; 2];
+        client.read_exact(&mut method_reply).await.unwrap();
+        assert_eq!(method_reply, [5, 0]);
+
+        client
+            .write_all(&[5, 1, 0, 1, 127, 0, 0, 1, 0, 0])
+            .await
+            .unwrap();
+        let mut reply = [0u8; 10];
+        client.read_exact(&mut reply).await.unwrap();
+        assert_eq!(reply[1], 0x08);
+        assert!(server.await.unwrap().is_err());
+    }
 }
