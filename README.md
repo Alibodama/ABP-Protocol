@@ -36,7 +36,7 @@ The forwarder and SOCKS5 client provide TCP connections, not a system-wide VPN. 
 
 ## Build
 
-Install Rust stable with rustfmt and clippy, then run:
+Install Rust 1.88 or newer with rustfmt and clippy, then run:
 
 ```bash
 cargo fmt --all -- --check
