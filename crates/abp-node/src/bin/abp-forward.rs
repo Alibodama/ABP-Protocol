@@ -1,4 +1,4 @@
-use abp_node::{client::forward_socket, ensure_loopback_listener, tls, token_digest};
+use abp_node::{client::forward_socket, ensure_loopback_listener, resolve_socket_addr, tls, token_digest};
 use anyhow::{Context, Result};
 use std::{env, net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::Semaphore, time::timeout};
@@ -31,9 +31,9 @@ async fn main() -> Result<()> {
         .parse()
         .context("invalid local listen address")?;
     ensure_loopback_listener(local, "ABP local forwarder")?;
-    let server_address: SocketAddr = option(&args, "--addr")?
-        .parse()
-        .context("invalid ABP server address")?;
+    let server_address = resolve_socket_addr(&option(&args, "--addr")?)
+        .await
+        .context("invalid or unresolvable ABP server address")?;
     let server_name = option(&args, "--server-name")?;
     let ca = option(&args, "--ca")?;
     let remote_target: SocketAddr = option(&args, "--remote")?
