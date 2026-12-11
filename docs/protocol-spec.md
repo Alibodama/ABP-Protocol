@@ -1,6 +1,6 @@
 # ABP/1 Protocol Specification — experimental draft
 
-**Status:** experimental pre-release wire contract. ABP/1 is an application protocol carried inside a TLS 1.3 stream. This draft describes the implemented TCP framing, authentication, echo, and TCP relay messages only. It is not a complete VPN/tunneling specification or an interoperable Internet standard.
+**Status:** experimental pre-release wire contract. ABP/1 is an application protocol carried inside a TLS 1.3 stream. This draft describes the implemented framing, authentication, echo, TCP relay, and SOCKS5 UDP association messages. It is not a complete VPN/tunneling specification or an interoperable Internet standard.
 
 ## 1. Secure transport
 
@@ -41,10 +41,10 @@ The body is exactly payload_length bytes. Truncated frames, trailing bytes, inva
 | 8 | Error | Generic protocol/authentication/target error response |
 | 9 | Auth | Client bearer-token authentication payload |
 | 10 | AuthOk | Successful authentication acknowledgement; payload is ASCII ABP/1 |
-| 11 | Open | UTF-8 literal IP:port requested for TCP forwarding |
-| 12 | OpenOk | Server connected to the requested allowlisted target |
+| 11 | Open | UTF-8 literal IP:port for TCP forwarding, or the exact ASCII payload `UDP/1` to request a SOCKS5 UDP association |
+| 12 | OpenOk | Server connected to the requested TCP target, or echoes `UDP/1` when a UDP association is ready |
 
-The token is never sent outside TLS. Open targets are literal SocketAddr values; DNS names are not sent to the server. For SOCKS5 domain-name requests, the local client resolves the name and sends the selected literal address. The server checks exact membership in ABP_ALLOWED_TARGETS before opening a remote TCP connection.
+The token is never sent outside TLS. TCP Open targets are literal SocketAddr values; SOCKS5 CONNECT domain names are resolved by the local client and the selected literal address is checked against ABP_ALLOWED_TARGETS by the server. For UDP, the SOCKS5 UDP datagram is carried as a Data payload after an Open frame with the exact payload `UDP/1`; domain-name UDP destinations are resolved by the server, and at least one resulting literal IP:port must exactly match ABP_ALLOWED_TARGETS.
 
 ## 5. TCP state machine
 
@@ -54,14 +54,15 @@ The token is never sent outside TLS. Open targets are literal SocketAddr values;
 4. Server validates the token and replies with AuthOk or Error. No application data is accepted before AuthOk.
 5. Client may use echo mode by sending Data, or open forwarding mode by sending Open with a literal IP:port. A local SOCKS5 client maps each CONNECT request to one authenticated ABP session and one Open request.
 6. In forwarding mode, the server connects only to a target exactly present in ABP_ALLOWED_TARGETS. It replies OpenOk or Error.
-7. During forwarding, Data payload bytes are relayed in bounded 16 KiB chunks between the local TCP connection and the selected upstream TCP socket.
-8. Close half-closes the client-to-target direction; the server may continue relaying the upstream response until the target closes. The server then sends Close to finish the ABP connection.
+7. During TCP forwarding, Data payload bytes are relayed in bounded 16 KiB chunks between the local TCP connection and the selected upstream TCP socket.
+8. For SOCKS5 UDP ASSOCIATE, the client opens a separate authenticated ABP connection with Open payload `UDP/1`. The server replies with OpenOk payload `UDP/1`; each subsequent Data payload contains one complete SOCKS5 UDP request datagram. The server resolves domain names, checks the exact IP:port allowlist for every datagram, sends the UDP payload through its UDP socket, and wraps responses with the source address in a SOCKS5 UDP response datagram carried in a Data frame. The UDP association ends with Close or connection timeout.
+9. Close in TCP forwarding half-closes the client-to-target direction; the server may continue relaying the upstream response until the target closes. The server then sends Close to finish the ABP connection.
 
 The server allows up to 128 concurrent connections, applies a 10-second TLS handshake and target-connect timeout, uses a 300-second frame/stream I/O timeout, and limits each payload to 1 MiB. The local forwarder also caps concurrent local sessions at 128.
 
 ## 6. SOCKS5 client profile
 
-The optional local SOCKS5 listener supports the no-authentication method and the CONNECT command only. BIND and UDP ASSOCIATE are rejected. It accepts IPv4, IPv6, and domain-name address types. Domain names are resolved on the client machine; a selected literal IP:port is then sent in the ABP Open frame. The server allowlist remains authoritative. The local SOCKS5 and fixed-target forwarder listeners have no password authentication and reject non-loopback bind addresses; they are restricted to loopback.
+The optional local SOCKS5 listener supports the no-authentication method, CONNECT, and UDP ASSOCIATE. BIND and SOCKS5 UDP fragmentation (FRAG) are rejected. IPv4, IPv6, and domain-name address types are accepted. CONNECT domain names are resolved locally and sent as literal IP:port in Open; UDP domain destinations are resolved by the server from the encapsulated SOCKS5 datagram. The exact server-side allowlist remains authoritative. UDP datagrams are carried reliably and in order inside TLS/TCP, so they are not raw UDP and inherit TCP head-of-line blocking. The local SOCKS5 and fixed-target forwarder listeners have no password authentication and reject non-loopback bind addresses; they are restricted to loopback.
 
 ## 7. Echo mode
 
