@@ -9,7 +9,8 @@ pub mod protocol;
 pub mod server;
 pub mod tls;
 
-use anyhow::{bail, Result};
+use anyhow::{bail, Context, Result};
+use std::{net::SocketAddr, time::Duration};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
@@ -26,6 +27,21 @@ pub fn token_digest(token: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
     let mut output = Zeroizing::new([0u8; 32]);
     output.copy_from_slice(&digest);
     Ok(output)
+}
+
+/// Resolves a server endpoint such as `vpn.example.com:8443` or
+/// `127.0.0.1:8443` with a bounded DNS lookup.
+pub async fn resolve_socket_addr(endpoint: &str) -> Result<SocketAddr> {
+    let mut addresses = tokio::time::timeout(
+        Duration::from_secs(10),
+        tokio::net::lookup_host(endpoint),
+    )
+    .await
+    .context("resolving ABP server address timed out")?
+    .context("resolving ABP server address")?;
+    addresses
+        .next()
+        .ok_or_else(|| anyhow::anyhow!("ABP server address resolved to no IP addresses"))
 }
 
 /// Rejects non-loopback listener addresses for local proxies that do not
