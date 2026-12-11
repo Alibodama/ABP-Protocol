@@ -32,13 +32,11 @@ pub fn token_digest(token: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
 /// Resolves a server endpoint such as `vpn.example.com:8443` or
 /// `127.0.0.1:8443` with a bounded DNS lookup.
 pub async fn resolve_socket_addr(endpoint: &str) -> Result<SocketAddr> {
-    let mut addresses = tokio::time::timeout(
-        Duration::from_secs(10),
-        tokio::net::lookup_host(endpoint),
-    )
-    .await
-    .context("resolving ABP server address timed out")?
-    .context("resolving ABP server address")?;
+    let mut addresses =
+        tokio::time::timeout(Duration::from_secs(10), tokio::net::lookup_host(endpoint))
+            .await
+            .context("resolving ABP server address timed out")?
+            .context("resolving ABP server address")?;
     addresses
         .next()
         .ok_or_else(|| anyhow::anyhow!("ABP server address resolved to no IP addresses"))
