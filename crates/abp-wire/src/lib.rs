@@ -26,7 +26,7 @@ pub enum MessageType {
 impl TryFrom<u8> for MessageType {
     type Error = FrameError;
 
-    fn try_from(value: u8) -> Result<Self, Self::Error> {
+    fn try_from(value: u8) -> Result<Self, FrameError> {
         match value {
             1 => Ok(Self::ClientHello),
             2 => Ok(Self::ServerHello),
