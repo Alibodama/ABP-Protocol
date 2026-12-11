@@ -1,7 +1,7 @@
 use abp_wire::{Frame, FrameError, Header, DEFAULT_MAX_PAYLOAD, HEADER_LEN};
 use anyhow::{Context, Result};
-use zeroize::Zeroizing;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use zeroize::Zeroizing;
 
 /// Reads a complete ABP frame, validating its fixed header before allocating
 /// memory for its payload.
