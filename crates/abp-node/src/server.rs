@@ -213,11 +213,21 @@ async fn relay_udp<T>(tls: T, allowed_targets: Arc<HashSet<SocketAddr>>) -> Resu
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
-    let socket = UdpSocket::bind("0.0.0.0:0")
+    let udp_v4 = UdpSocket::bind("0.0.0.0:0")
         .await
-        .context("binding ABP UDP egress socket")?;
+        .context("binding ABP IPv4 UDP egress socket")?;
+    let udp_v6 = if allowed_targets.iter().any(SocketAddr::is_ipv6) {
+        Some(
+            UdpSocket::bind("[::]:0")
+                .await
+                .context("binding ABP IPv6 UDP egress socket required by the allowlist")?,
+        )
+    } else {
+        None
+    };
     let (mut tls_reader, mut tls_writer) = tokio::io::split(tls);
-    let mut network_buffer = vec![0u8; 65_535];
+    let mut ipv4_buffer = vec![0u8; 65_535];
+    let mut ipv6_buffer = vec![0u8; 65_535];
 
     loop {
         tokio::select! {
@@ -237,10 +247,18 @@ where
                             &allowed_targets,
                         )
                         .await?;
-                        let sent = socket
-                            .send_to(datagram.payload, target)
-                            .await
-                            .context("sending allowlisted UDP datagram")?;
+                        let sent = match target {
+                            SocketAddr::V4(_) => udp_v4
+                                .send_to(datagram.payload, target)
+                                .await
+                                .context("sending allowlisted IPv4 UDP datagram")?,
+                            SocketAddr::V6(_) => udp_v6
+                                .as_ref()
+                                .context("IPv6 UDP egress socket is unavailable")?
+                                .send_to(datagram.payload, target)
+                                .await
+                                .context("sending allowlisted IPv6 UDP datagram")?,
+                        };
                         if sent != datagram.payload.len() {
                             bail!("short UDP datagram send");
                         }
@@ -262,13 +280,33 @@ where
                     _ => bail!("unexpected ABP message in SOCKS5 UDP association"),
                 }
             }
-            received = timeout(FRAME_TIMEOUT, socket.recv_from(&mut network_buffer)) => {
+            received = timeout(FRAME_TIMEOUT, udp_v4.recv_from(&mut ipv4_buffer)) => {
                 let (length, source) = received
-                    .context("waiting for upstream UDP datagram timed out")??;
+                    .context("waiting for upstream IPv4 UDP datagram timed out")??;
                 if !allowed_targets.contains(&source) {
                     continue;
                 }
-                let response = match socks5_udp::encode_datagram(source, &network_buffer[..length]) {
+                let response = match socks5_udp::encode_datagram(source, &ipv4_buffer[..length]) {
+                    Ok(packet) => packet,
+                    Err(_) => continue,
+                };
+                send_frame(
+                    &mut tls_writer,
+                    &Frame::new(MessageType::Data, 0, response)?,
+                ).await?;
+            }
+            received = async {
+                match udp_v6.as_ref() {
+                    Some(socket) => timeout(FRAME_TIMEOUT, socket.recv_from(&mut ipv6_buffer)).await,
+                    None => std::future::pending().await,
+                }
+            }, if udp_v6.is_some() => {
+                let (length, source) = received
+                    .context("waiting for upstream IPv6 UDP datagram timed out")??;
+                if !allowed_targets.contains(&source) {
+                    continue;
+                }
+                let response = match socks5_udp::encode_datagram(source, &ipv6_buffer[..length]) {
                     Ok(packet) => packet,
                     Err(_) => continue,
                 };
