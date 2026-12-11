@@ -1,5 +1,6 @@
 use crate::{
     protocol::{read_frame, write_frame},
+    socks5_udp,
     token_digest, MAX_TOKEN_LEN, MIN_TOKEN_LEN,
 };
 use abp_wire::{Frame, MessageType};
@@ -8,7 +9,7 @@ use std::{collections::HashSet, net::SocketAddr, sync::Arc, time::Duration};
 use subtle::ConstantTimeEq;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    net::{TcpListener, TcpStream},
+    net::{lookup_host, TcpListener, TcpStream, UdpSocket},
     sync::Semaphore,
     task::JoinSet,
     time::timeout,
@@ -140,6 +141,15 @@ pub async fn serve_connection(
         }
         match frame.header.message_type {
             MessageType::Open => {
+                if frame.payload.as_slice() == b"UDP/1" {
+                    send_frame(
+                        &mut stream,
+                        &Frame::new(MessageType::OpenOk, 0, b"UDP/1".to_vec())?,
+                    )
+                    .await?;
+                    return relay_udp(stream, allowed_targets).await;
+                }
+
                 let target_text =
                     std::str::from_utf8(&frame.payload).context("ABP Open target must be UTF-8")?;
                 let target: SocketAddr = target_text
@@ -196,6 +206,107 @@ pub async fn serve_connection(
         }
     }
     Ok(())
+}
+
+
+/// Relays SOCKS5 UDP datagrams inside the authenticated TLS connection.
+/// Every resolved target must be an exact IP:port entry in the server allowlist.
+async fn relay_udp<T>(tls: T, allowed_targets: Arc<HashSet<SocketAddr>>) -> Result<()>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let socket = UdpSocket::bind("0.0.0.0:0")
+        .await
+        .context("binding ABP UDP egress socket")?;
+    let (mut tls_reader, mut tls_writer) = tokio::io::split(tls);
+    let mut network_buffer = vec![0u8; 65_535];
+
+    loop {
+        tokio::select! {
+            frame_result = timeout(FRAME_TIMEOUT, read_frame(&mut tls_reader)) => {
+                let frame = frame_result
+                    .context("waiting for SOCKS5 UDP request timed out")??;
+                if frame.header.stream_id != 0 {
+                    bail!("non-zero stream ID in SOCKS5 UDP association");
+                }
+                match frame.header.message_type {
+                    MessageType::Data => {
+                        let datagram = socks5_udp::parse_datagram(&frame.payload)
+                            .context("invalid SOCKS5 UDP request datagram")?;
+                        let target = resolve_allowed_udp_target(
+                            &datagram.host,
+                            datagram.port,
+                            &allowed_targets,
+                        )
+                        .await?;
+                        let sent = socket
+                            .send_to(datagram.payload, target)
+                            .await
+                            .context("sending allowlisted UDP datagram")?;
+                        if sent != datagram.payload.len() {
+                            bail!("short UDP datagram send");
+                        }
+                    }
+                    MessageType::Ping => {
+                        send_frame(
+                            &mut tls_writer,
+                            &Frame::new(MessageType::Pong, 0, frame.payload)?,
+                        ).await?;
+                    }
+                    MessageType::Close => {
+                        send_frame(
+                            &mut tls_writer,
+                            &Frame::new(MessageType::Close, 0, Vec::new())?,
+                        ).await?;
+                        return Ok(());
+                    }
+                    MessageType::Error => bail!("client terminated SOCKS5 UDP association"),
+                    _ => bail!("unexpected ABP message in SOCKS5 UDP association"),
+                }
+            }
+            received = timeout(FRAME_TIMEOUT, socket.recv_from(&mut network_buffer)) => {
+                let (length, source) = received
+                    .context("waiting for upstream UDP datagram timed out")??;
+                if !allowed_targets.contains(&source) {
+                    continue;
+                }
+                let response = match socks5_udp::encode_datagram(source, &network_buffer[..length]) {
+                    Ok(packet) => packet,
+                    Err(_) => continue,
+                };
+                send_frame(
+                    &mut tls_writer,
+                    &Frame::new(MessageType::Data, 0, response)?,
+                ).await?;
+            }
+        }
+    }
+}
+
+async fn resolve_allowed_udp_target(
+    host: &str,
+    port: u16,
+    allowed_targets: &HashSet<SocketAddr>,
+) -> Result<SocketAddr> {
+    if let Ok(address) = host.parse::<std::net::IpAddr>() {
+        let target = SocketAddr::new(address, port);
+        if allowed_targets.contains(&target) {
+            return Ok(target);
+        }
+        bail!("requested UDP target is not in the server allowlist");
+    }
+
+    let mut addresses = timeout(
+        Duration::from_secs(10),
+        lookup_host((host, port)),
+    )
+    .await
+    .context("resolving SOCKS5 UDP destination timed out")?
+    .context("resolving SOCKS5 UDP destination")?;
+
+    addresses
+        .find(|address| allowed_targets.contains(address))
+        .ok_or_else(|| anyhow::anyhow!("no resolved UDP destination is in the server allowlist"))
 }
 
 async fn relay<T>(tls: T, upstream: TcpStream) -> Result<()>
