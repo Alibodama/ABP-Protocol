@@ -18,7 +18,9 @@ async fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
     if args.iter().any(|value| value == "--help" || value == "-h") {
         println!("Usage: abp-client --addr 127.0.0.1:8443 --server-name vpn.example.com --ca ca.crt.pem --message 'hello ABP'");
-        println!("Required environment: ABP_TOKEN (same high-entropy token configured on the server).");
+        println!(
+            "Required environment: ABP_TOKEN (same high-entropy token configured on the server)."
+        );
         return Ok(());
     }
 

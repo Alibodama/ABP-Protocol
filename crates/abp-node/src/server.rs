@@ -1,4 +1,7 @@
-use crate::{protocol::{read_frame, write_frame}, token_digest};
+use crate::{
+    protocol::{read_frame, write_frame},
+    token_digest,
+};
 use abp_wire::{Frame, MessageType};
 use anyhow::{bail, Context, Result};
 use std::{sync::Arc, time::Duration};
@@ -118,8 +121,7 @@ pub async fn serve_connection(
             }
             MessageType::Pong => {}
             MessageType::Close => {
-                send_frame(&mut stream, &Frame::new(MessageType::Close, 0, Vec::new())?)
-                    .await?;
+                send_frame(&mut stream, &Frame::new(MessageType::Close, 0, Vec::new())?).await?;
                 break;
             }
             _ => {
@@ -135,7 +137,11 @@ async fn send_error<S>(stream: &mut S, message: &[u8]) -> Result<()>
 where
     S: tokio::io::AsyncWrite + Unpin,
 {
-    send_frame(stream, &Frame::new(MessageType::Error, 0, message.to_vec())?).await
+    send_frame(
+        stream,
+        &Frame::new(MessageType::Error, 0, message.to_vec())?,
+    )
+    .await
 }
 
 async fn send_frame<S>(stream: &mut S, frame: &Frame) -> Result<()>

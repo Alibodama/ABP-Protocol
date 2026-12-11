@@ -1,18 +1,10 @@
-use abp_node::{
-    client,
-    server::serve_connection,
-    token_digest,
-};
+use abp_node::{client, server::serve_connection, token_digest};
 use rcgen::generate_simple_self_signed;
 use std::{io::Cursor, sync::Arc};
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tokio_rustls::{
-    rustls::{
-        self,
-        pki_types::CertificateDer,
-        ClientConfig, RootCertStore, ServerConfig,
-    },
+    rustls::{self, pki_types::CertificateDer, ClientConfig, RootCertStore, ServerConfig},
     server::TlsAcceptor,
 };
 use zeroize::Zeroizing;

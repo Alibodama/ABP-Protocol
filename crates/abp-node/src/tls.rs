@@ -11,19 +11,17 @@ pub fn load_server_config(
     private_key_path: impl AsRef<Path>,
 ) -> Result<Arc<ServerConfig>> {
     let cert_file = File::open(certificate_path.as_ref()).context("opening server certificate")?;
-    let certs: Vec<CertificateDer<'static>> =
-        rustls_pemfile::certs(&mut BufReader::new(cert_file))
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .context("parsing server certificate PEM")?;
+    let certs: Vec<CertificateDer<'static>> = rustls_pemfile::certs(&mut BufReader::new(cert_file))
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .context("parsing server certificate PEM")?;
     if certs.is_empty() {
         bail!("server certificate file contains no certificates");
     }
 
     let key_file = File::open(private_key_path.as_ref()).context("opening server private key")?;
-    let key: PrivateKeyDer<'static> =
-        rustls_pemfile::private_key(&mut BufReader::new(key_file))
-            .context("parsing server private key PEM")?
-            .ok_or_else(|| anyhow::anyhow!("server private key file contains no supported key"))?;
+    let key: PrivateKeyDer<'static> = rustls_pemfile::private_key(&mut BufReader::new(key_file))
+        .context("parsing server private key PEM")?
+        .ok_or_else(|| anyhow::anyhow!("server private key file contains no supported key"))?;
 
     let config = ServerConfig::builder_with_protocol_versions(&[&rustls::version::TLS13])
         .with_no_client_auth()

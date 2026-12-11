@@ -18,7 +18,9 @@ fn option(args: &[String], name: &str) -> Result<String> {
 async fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
     if args.iter().any(|value| value == "--help" || value == "-h") {
-        println!("Usage: abp-server --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem");
+        println!(
+            "Usage: abp-server --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem"
+        );
         println!("Required environment: ABP_SERVER_TOKEN (at least 32 random bytes).");
         return Ok(());
     }
