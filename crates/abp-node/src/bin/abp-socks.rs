@@ -24,7 +24,9 @@ async fn main() -> Result<()> {
             "Usage: abp-socks --local 127.0.0.1:1080 --addr vpn.example.com:8443 --server-name vpn.example.com --ca trusted-ca.pem"
         );
         println!("Required environment: ABP_TOKEN.");
-        println!("Only SOCKS5 CONNECT is supported; destinations must be allowlisted by the server.");
+        println!(
+            "Only SOCKS5 CONNECT is supported; destinations must be allowlisted by the server."
+        );
         return Ok(());
     }
 
