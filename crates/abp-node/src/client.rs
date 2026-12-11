@@ -249,13 +249,10 @@ async fn read_socks5_port(local: &mut TcpStream) -> Result<u16> {
 }
 
 async fn read_local_exact(local: &mut TcpStream, buffer: &mut [u8]) -> Result<()> {
-    timeout(
-        SOCKS_HANDSHAKE_TIMEOUT,
-        local.read_exact(buffer),
-    )
-    .await
-    .context("SOCKS5 handshake timed out")?
-    .context("reading SOCKS5 handshake")?;
+    timeout(SOCKS_HANDSHAKE_TIMEOUT, local.read_exact(buffer))
+        .await
+        .context("SOCKS5 handshake timed out")?
+        .context("reading SOCKS5 handshake")?;
     Ok(())
 }
 
@@ -275,7 +272,9 @@ async fn send_socks5_reply(local: &mut TcpStream, reply: u8) -> Result<()> {
 }
 
 async fn relay_stream(local: TcpStream, tls: TlsStream<TcpStream>) -> Result<()> {
-    local.set_nodelay(true).context("enabling local TCP_NODELAY")?;
+    local
+        .set_nodelay(true)
+        .context("enabling local TCP_NODELAY")?;
     let (mut local_reader, mut local_writer) = tokio::io::split(local);
     let (mut tls_reader, mut tls_writer) = tokio::io::split(tls);
     let mut buffer = [0u8; RELAY_CHUNK_SIZE];
