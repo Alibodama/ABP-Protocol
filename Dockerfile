@@ -1,6 +1,6 @@
 # Build a minimal ABP TCP node image.
 # This image contains the CLI server only; it is not a system-wide VPN.
-FROM rust:1.85-bookworm AS builder
+FROM rust:1-bookworm AS builder
 
 WORKDIR /src
 COPY . .
