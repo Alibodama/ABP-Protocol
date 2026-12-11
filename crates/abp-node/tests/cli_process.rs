@@ -23,10 +23,7 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new() -> Self {
         let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "abp-cli-smoke-{}-{id}",
-            std::process::id()
-        ));
+        let path = std::env::temp_dir().join(format!("abp-cli-smoke-{}-{id}", std::process::id()));
         fs::create_dir_all(&path).expect("create test directory");
         Self(path)
     }
@@ -128,11 +125,7 @@ async fn shipped_cli_programs_run_real_echo_tcp_forward_and_socks5_tcp_udp_flows
     let key_path = temp.join("server.key.pem");
     fs::write(&ca_path, certified.cert.pem()).expect("write test CA");
     fs::write(&cert_path, certified.cert.pem()).expect("write server certificate");
-    fs::write(
-        &key_path,
-        certified.signing_key.serialize_pem(),
-    )
-    .expect("write server private key");
+    fs::write(&key_path, certified.signing_key.serialize_pem()).expect("write server private key");
 
     let tcp_target = start_tcp_echo().await;
     let udp_target = start_udp_echo().await;
@@ -237,7 +230,10 @@ async fn shipped_cli_programs_run_real_echo_tcp_forward_and_socks5_tcp_udp_flows
         .await
         .unwrap();
     let mut connect_reply = [0u8; 10];
-    connect_control.read_exact(&mut connect_reply).await.unwrap();
+    connect_control
+        .read_exact(&mut connect_reply)
+        .await
+        .unwrap();
     assert_eq!(&connect_reply[..4], &[5, 0, 0, 1]);
 
     let socks_tcp_payload = b"binary SOCKS5 CONNECT smoke";
