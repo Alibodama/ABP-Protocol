@@ -7,7 +7,7 @@ All notable changes to ABP are recorded here.
 - Added Rust workspace with abp-wire, abp-crypto, and abp-node crates.
 - Added strict ABP frame parsing and encoding with bounded payload validation.
 - Added an experimental ordered ChaCha20-Poly1305 record primitive.
-- Added a runnable TLS 1.3 TCP server, authenticated CLI client, fixed-target TCP forwarder, and local SOCKS5 CONNECT proxy.
+- Added a runnable TLS 1.3 TCP server, authenticated CLI client, fixed-target TCP forwarder, and local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
 - Added bearer-token authentication, Data echo, Ping/Pong, Open/OpenOk, and Close messages.
 - Added server-side literal IP:port allowlisting for TCP forwarding.
 - Added local TLS/TCP end-to-end tests, SOCKS5 parser/integration tests, and cross-platform CI binary artifacts.
@@ -17,6 +17,8 @@ All notable changes to ABP are recorded here.
 
 ## Unreleased
 
+- Added SOCKS5 UDP ASSOCIATE over the authenticated TLS 1.3/TCP connection, with per-datagram server-side IP:port allowlisting and server-side domain resolution.
+- Added strict SOCKS5 UDP datagram parsing/encoding, FRAG rejection, packet-size validation, and end-to-end UDP echo coverage across the CI platform matrix.
 - Removed the archived `rustls-pemfile` crate and migrated PEM certificate/private-key parsing to `rustls-pki-types`.
 
 - Added a real TLS 1.3 TCP node with token authentication, echo client, allowlisted TCP forwarding, and SOCKS5 CONNECT client.
