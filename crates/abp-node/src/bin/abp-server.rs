@@ -1,0 +1,47 @@
+use abp_node::{server, tls, token_digest};
+use anyhow::{Context, Result};
+use std::{env, net::SocketAddr};
+use tokio::net::TcpListener;
+use zeroize::Zeroizing;
+
+fn option(args: &[String], name: &str) -> Result<String> {
+    let index = args
+        .iter()
+        .position(|value| value == name)
+        .ok_or_else(|| anyhow::anyhow!("missing required option {name}"))?;
+    args.get(index + 1)
+        .cloned()
+        .ok_or_else(|| anyhow::anyhow!("missing value for {name}"))
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let args: Vec<String> = env::args().collect();
+    if args.iter().any(|value| value == "--help" || value == "-h") {
+        println!("Usage: abp-server --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem");
+        println!("Required environment: ABP_SERVER_TOKEN (at least 32 random bytes).");
+        return Ok(());
+    }
+
+    let listen: SocketAddr = option(&args, "--listen")?
+        .parse()
+        .context("invalid listen address")?;
+    let cert = option(&args, "--cert")?;
+    let key = option(&args, "--key")?;
+    let token = Zeroizing::new(
+        env::var("ABP_SERVER_TOKEN")
+            .context("ABP_SERVER_TOKEN environment variable is required")?,
+    );
+    let token_hash = token_digest(token.as_bytes())?;
+
+    let tls_config = tls::load_server_config(cert, key)?;
+    let listener = TcpListener::bind(listen)
+        .await
+        .with_context(|| format!("binding ABP listener on {listen}"))?;
+    let actual = listener.local_addr()?;
+    println!("ABP/1 TLS 1.3 server listening on {actual}");
+    println!("Maximum concurrent connections: 128; per-frame limit: 1 MiB");
+
+    server::run(listener, tls_config, token_hash).await?;
+    Ok(())
+}

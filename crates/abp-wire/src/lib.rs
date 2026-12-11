@@ -21,6 +21,8 @@ pub enum MessageType {
     Ping = 6,
     Pong = 7,
     Error = 8,
+    Auth = 9,
+    AuthOk = 10,
 }
 
 impl TryFrom<u8> for MessageType {
@@ -36,6 +38,8 @@ impl TryFrom<u8> for MessageType {
             6 => Ok(Self::Ping),
             7 => Ok(Self::Pong),
             8 => Ok(Self::Error),
+            9 => Ok(Self::Auth),
+            10 => Ok(Self::AuthOk),
             other => Err(FrameError::UnknownMessageType(other)),
         }
     }
@@ -213,6 +217,12 @@ mod tests {
         let encoded = frame.encode().unwrap();
         let decoded = Frame::decode(&encoded, DEFAULT_MAX_PAYLOAD).unwrap();
         assert_eq!(decoded, frame);
+    }
+
+    #[test]
+    fn auth_message_types_are_recognized() {
+        assert_eq!(MessageType::try_from(9), Ok(MessageType::Auth));
+        assert_eq!(MessageType::try_from(10), Ok(MessageType::AuthOk));
     }
 
     #[test]

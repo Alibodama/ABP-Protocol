@@ -1,46 +1,79 @@
 # ABP Protocol
 
-**ALIBODAMA Protocol (ABP)** is an independent, open-source networking protocol project. The repository is in an early experimental stage (`0.1.0-alpha.1`). It is not a production VPN, proxy, or general-purpose tunnel yet.
+**ALIBODAMA Protocol (ABP)** is an independent, open-source networking protocol project maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its first runnable network milestone is an authenticated ABP/1 framed data exchange over TCP protected by TLS 1.3.
 
-[فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
+[فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Installation](docs/installation.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
 
-## Current implementation
+## What works now
 
-This first source drop contains two Rust crates:
+- Rust workspace with framing, crypto-foundation, and TCP-node crates.
+- Strict 16-byte ABP frame header, message-type validation, reserved-bit validation, exact-length validation, and a hard 1 MiB payload ceiling.
+- TCP server and command-line client.
+- TLS 1.3 only, with normal certificate-chain and server-name verification by the client.
+- Application-level bearer-token authentication inside the encrypted TLS session. Tokens must contain at least 32 bytes; the server keeps a SHA-256 digest and compares it in constant time.
+- Data request/response, Ping/Pong, and Close frames.
+- Bounded connection count, bounded TLS handshake time, frame timeouts, and graceful Ctrl+C listener shutdown.
+- Automated formatting, Clippy, unit, integration, and release-build checks on Linux, Windows, and macOS.
 
-- **`abp-wire`**: strict ABP/0.1 frame-header and frame-payload encoding/decoding, bounded payload lengths, reserved-bit validation, and parser tests.
-- **`abp-crypto`**: ordered ChaCha20-Poly1305 record protection with direction-bound associated data, sequence-number validation, replay/reordering rejection, and tamper tests. It zeroizes the stored traffic-key byte arrays on drop.
+The current server deliberately echoes data back to the authenticated client. This proves real encrypted ABP framing and client/server interoperability; it is **not yet an IP tunnel, VPN, proxy, TUN/TAP implementation, or internet gateway**.
 
-These are foundations, not a complete end-to-end protocol. There is **no handshake, credential store, key derivation, runnable server, tunnel client, Android app, desktop UI, manager, or release binary** in this alpha. The record layer requires callers to supply fresh independent directional keys and nonce prefixes; key establishment is not implemented.
+## Workspace
 
-## Build and test
+- `abp-wire`: protocol frame codec and validation.
+- `abp-crypto`: experimental ordered ChaCha20-Poly1305 record primitive. It is not currently wired into the TCP node; TLS 1.3 protects the working transport.
+- `abp-node`: TLS 1.3 TCP server, client, authentication, and integration tests.
 
-Install the Rust stable toolchain with `rustfmt` and `clippy`, then run:
+## Build
+
+Install Rust stable with rustfmt and clippy, then run:
 
 ```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo build --workspace --bins --release
 ```
 
-The authoring environment did not contain `cargo` or `rustc`; therefore these commands have **not** been run locally. GitHub Actions is configured to run them on pushes and pull requests. A passing workflow is required before treating the code as build-verified.
+## Run a local test server
 
-## Security status
+Create a self-signed certificate for localhost (OpenSSL required):
 
-ABP is experimental and has not been independently audited. Do not use it to protect real traffic or store production credentials. Read [SECURITY.md](SECURITY.md), the [security model](docs/security-model.md), and the [threat model](docs/threat-model.md) before contributing cryptographic or protocol changes.
+```bash
+openssl req -x509 -newkey rsa:3072 -nodes \
+  -keyout server.key.pem -out server.crt.pem -days 90 \
+  -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+```
 
-Never reuse a (key, nonce_prefix) pair for a different traffic direction or session. The current record primitive is not safe to integrate until an authenticated, reviewed key-establishment and rekeying design is implemented.
+Open a terminal for the server and provide a high-entropy token (do not commit or publish it):
 
-## Planned milestones
+```bash
+export ABP_SERVER_TOKEN="$(openssl rand -hex 32)"
+cargo run --release -p abp-node --bin abp-server -- \
+  --listen 127.0.0.1:8443 --cert server.crt.pem --key server.key.pem
+```
 
-1. Freeze and review the wire format and threat model.
-2. Specify and implement an authenticated ephemeral key exchange and directional key schedule.
-3. Integrate protected records with stream framing and add adversarial protocol tests.
-4. Build a real TCP server/client pair and prove end-to-end communication.
-5. Add UDP/QUIC transports only after the stream protocol and recovery semantics are specified.
-6. Develop platform clients and management tooling against the proven protocol core.
+In a second terminal, use the exact same token value and trust the server certificate:
 
-See [roadmap](docs/roadmap.md) for acceptance gates. Unsupported features are labelled planned rather than advertised as implemented.
+```bash
+export ABP_TOKEN="paste-the-same-random-token-here"
+cargo run --release -p abp-node --bin abp-client -- \
+  --addr 127.0.0.1:8443 --server-name localhost \
+  --ca server.crt.pem --message "hello from ABP"
+```
+
+The client prints the echoed payload. For a deployed server, use a certificate issued by a CA the client trusts, use the certificate's DNS name as --server-name, and protect the private key and token with the operating system's secret-management facilities. Never disable certificate verification.
+
+## Current limitations
+
+- Only one TCP transport is implemented.
+- The current Data behavior is echo, not packet forwarding, routing, DNS proxying, or a system-wide tunnel.
+- The server uses a shared high-entropy bearer token; user identities, token rotation, revocation, and a management API do not yet exist.
+- No Android VPNService app, Windows GUI, Linux desktop UI, macOS Network Extension client, or manager exists yet.
+- The standalone ABP record primitive is experimental and not used by the working TLS-protected TCP path.
+- The project has not undergone an independent security audit.
+
+Do not use this alpha to protect production traffic or as a replacement for an audited VPN. See [SECURITY.md](SECURITY.md) and the [roadmap](docs/roadmap.md).
 
 ## License
 

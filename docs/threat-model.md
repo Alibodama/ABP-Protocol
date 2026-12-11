@@ -1,32 +1,30 @@
-# Threat Model (initial)
+# Threat Model
 
 ## Assets
 
-- Confidentiality and integrity of future application payloads.
-- Authenticity of peers and session state (not yet implemented).
-- Availability and bounded resource use of server/client processes.
-- Long-term credentials and ephemeral/session secrets (credential handling not yet implemented).
+- Confidentiality and integrity of data carried by the TLS 1.3 session.
+- Authenticity of the server identity.
+- Authorization of clients possessing the bearer token.
+- Availability and bounded memory/connection use.
+- TLS certificate private key and application token.
 
-## Adversaries
+## Network attacker
 
-The design assumes an active network attacker may observe, inject, modify, truncate, replay, reorder, and flood packets; may connect repeatedly; and may send malformed lengths or unknown message types. A future deployment must also consider compromised endpoints, malicious configuration, dependency compromise, and denial of service.
+An active network attacker may observe, inject, modify, truncate, replay, reorder, or flood traffic. TLS 1.3 protects the application bytes against passive observation and active modification when certificate validation succeeds. The protocol parser rejects malformed frames before allocating payload storage. Timeouts and a connection cap reduce some resource-exhaustion risks.
 
-## Current mitigations
+## Authentication assumptions
 
-The frame parser validates magic, version, message type, reserved flags, payload length, and exact total frame length. The record primitive authenticates ciphertext and binds direction and sequence; it rejects replay/reordering for one ordered stream.
+The client must trust the configured CA certificate and use the correct server DNS name. A compromised or misissued trusted certificate can defeat server identity verification. The bearer token must be high entropy and confidential; anyone who obtains it can authenticate as a client. The current server has no user-specific credentials, rotation, or revocation.
 
-## Major residual risks
+## Residual risks
 
-1. There is no handshake or peer authentication. A caller could supply arbitrary or attacker-controlled keys.
-2. There is no key schedule or enforced uniqueness of key/nonce-prefix pairs across sessions and directions. Reuse can catastrophically compromise AEAD security.
-3. There is no server, socket timeout, connection limit, rate limit, queue bound, or operational telemetry.
-4. No platform-specific secure storage or VPN/tunnel integration exists.
-5. The code has not been compiled in the authoring environment and has not been independently audited.
-
-## Out of scope for this alpha
-
-Endpoint malware, physical access, compromised operating systems, traffic analysis, global passive observation, and legal/coercive threats are not mitigated by these primitives.
+1. The current Data behavior is echo only; no VPN routing or packet-forwarding data plane exists.
+2. The application token is shared among all clients and cannot be individually revoked.
+3. There is no per-IP rate limit, per-user quota, or persistent operational audit log.
+4. Endpoint compromise, stolen server private keys, compromised trust roots, and token theft are not mitigated.
+5. The separate abp-crypto record primitive is not integrated into the TLS transport and has no key-establishment protocol.
+6. No independent security review or external audit has been completed.
 
 ## Release gate
 
-Do not call ABP production-ready until the handshake/key schedule, peer authorization, resource controls, real client/server interoperation, cross-platform behavior, fuzzing, dependency review, and independent security assessment have been completed and documented.
+Do not call ABP a production VPN until a reviewed data plane, individual identity and credential lifecycle, cross-platform clients, abuse controls, fuzzing, integration tests, and an independent security assessment have been completed.

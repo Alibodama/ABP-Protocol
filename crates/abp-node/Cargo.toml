@@ -1,0 +1,20 @@
+[package]
+name = "abp-node"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+
+[dependencies]
+abp-wire = { path = "../abp-wire" }
+anyhow = "1"
+rustls-pemfile = "2.2.0"
+sha2 = "0.10.9"
+subtle = "2.6.1"
+tokio = { version = "1.54.1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+rcgen = { version = "0.14", features = ["pem"] }

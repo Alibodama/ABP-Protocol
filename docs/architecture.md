@@ -1,36 +1,37 @@
-# ABP Architecture (draft)
+# ABP Architecture
 
-## Design goals
-
-ABP is intended to become a modular secure networking protocol with a small, versioned wire contract and transport-independent session semantics. The initial implementation intentionally establishes only framing and record-protection primitives.
-
-## Current code boundaries
+## Current implemented path
 
 ```text
-Application / future client or server (not implemented)
-                 |
-       Future session + handshake (not implemented)
-                 |
-       +---------+---------+
-       |                   |
-   abp-wire             abp-crypto
-   framing              AEAD records
-       |                   |
-       +----- future transport adapter -----+
+ABP CLI client
+     |
+  TCP socket
+     |
+ TLS 1.3 (rustls; server certificate and hostname validation)
+     |
+ ABP/1 frames
+     |
+ bearer-token authorization
+     |
+ Data / Ping / Pong / Close
+     |
+ ABP CLI server (echo response; no packet forwarding)
 ```
 
-- `abp-wire` validates a fixed 16-byte header and bounded payload.
-- `abp-crypto` protects ordered records when the caller already has directional traffic keys and nonce prefixes.
-- No crate currently owns authentication, identity, the key schedule, socket I/O, connection lifecycle, or a tunnel device.
+## Crates
 
-## Proposed future modules
+- `abp-wire` owns the fixed frame header and strict payload parsing.
+- `abp-crypto` contains an experimental ChaCha20-Poly1305 ordered-record primitive. It is not used by the current TCP profile.
+- `abp-node` owns TLS configuration, TCP connection handling, token authentication, the client, the server, and local end-to-end tests.
 
-The intended later boundaries are core types/configuration, authenticated handshake, key schedule, session state, record codec, TCP/UDP/QUIC transport adapters, server runtime, client SDK, and platform-specific applications. These are architectural targets, not implemented features.
+## Security boundary
 
-## Transport decision
+The working transport delegates key agreement, transcript authentication, traffic-key derivation, record protection, and server certificate proof to the mature TLS 1.3 implementation in rustls. ABP adds framing and bearer authorization inside that protected channel. The application token is not a replacement for server certificate verification.
 
-TCP is the first planned transport because it gives a simple ordered byte stream for validating the record layer. UDP and QUIC are deferred until congestion, retransmission, migration, datagram limits, and session recovery are specified and tested. The protocol must not equate transport connectivity with authenticated session state.
+## Resource controls
 
-## Compatibility
+The server limits concurrent connections to 128, the TLS handshake to 10 seconds, each frame read/write operation to 300 seconds, and each payload to 1 MiB. The current alpha supports stream ID 0 only. A production service will also need rate limiting, per-user quotas, observability, resource accounting, token rotation/revocation, and a reviewed deployment profile.
 
-Wire-format changes require a protocol-version decision and updates to `docs/protocol-spec.md`, parser tests, and compatibility notes. Unknown message types, nonzero reserved flags, unsupported versions, and oversized payloads are rejected in the current parser.
+## Planned evolution
+
+First add a stable authentication/identity model and a real forwarding data plane. Then introduce system-specific clients using supported OS networking APIs. UDP and QUIC remain separate transport design decisions and must not be added without tests for congestion, flow control, loss, replay, and connection migration.

@@ -42,8 +42,20 @@ jobs:
       - name: Run tests
         run: cargo test --workspace
 
-      - name: Build release libraries
-        run: cargo build --workspace --release
+      - name: Build release binaries
+        run: cargo build --workspace --bins --release
+
+      - name: Upload ABP node binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: abp-node-${{ runner.os }}
+          path: |
+            target/release/abp-server
+            target/release/abp-client
+            target/release/abp-server.exe
+            target/release/abp-client.exe
+          if-no-files-found: error
+          retention-days: 14
 
   dependency-audit:
     name: Dependency audit

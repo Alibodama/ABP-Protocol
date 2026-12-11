@@ -1,25 +1,28 @@
-# Security Model (alpha)
+# Security Model
 
-## Implemented protections
+## Working TCP profile
 
-- Strict fixed-header parsing and configurable maximum payload validation in `abp-wire`.
-- ChaCha20-Poly1305 authenticated encryption for records in `abp-crypto`.
-- Direction binding and sequence binding through associated data.
-- Strict monotonically increasing sequence checks, which reject replay and reordering for the current ordered-stream use case.
-- Stored traffic-key byte arrays are wrapped in `Zeroizing` and cleared when the wrapper is dropped.
+- Uses TLS 1.3 only through rustls for ephemeral key agreement, server authentication, traffic-key derivation, and authenticated encrypted transport records.
+- Client certificate validation uses a configured root store and the supplied DNS server name. Certificate verification is mandatory.
+- Application authorization uses a bearer token sent only inside the TLS-protected channel.
+- Tokens outside 32–512 bytes are rejected. Server-side comparison is performed on SHA-256 digests using constant-time equality.
+- The server limits connections to 128, handshakes to 10 seconds, frame I/O to 300 seconds, and frame payloads to 1 MiB.
+- Frame parsing rejects invalid magic/version/type, reserved flags, invalid lengths, trailing bytes, and unsupported stream IDs.
 
-## Not implemented
+## Experimental separate record primitive
 
-- Peer identity or credential management.
-- Authenticated ephemeral key exchange.
-- Transcript authentication or key confirmation.
-- A key derivation function/key schedule.
-- Automatic key rotation, session resumption, or secure deletion guarantees for all copies.
-- Socket integration, transport security policy, tunnel routing, DNS handling, or platform VPN integration.
-- Independent cryptographic review or security audit.
+The abp-crypto crate provides a ChaCha20-Poly1305 ordered-record primitive with direction-bound AAD and sequence checks. It is currently not integrated into abp-node. Its caller must provide unique directional keys and nonce prefixes. Do not use it as a deployable channel.
 
-## Integration requirements
+## Not yet implemented
 
-The record API is unsafe to deploy unless the caller obtains keys from a reviewed authenticated key-establishment protocol and guarantees unique keys and nonce prefixes per session and direction. Never use the same key/prefix for both directions. Never restart a sequence counter while retaining its key/prefix. Never use a predictable nonce prefix to compensate for key reuse.
+- Per-user identities, authorization policies, token rotation, token revocation, and multi-user management.
+- Mutual TLS client certificates.
+- IP packet forwarding, TUN/TAP integration, routing, DNS handling, UDP/QUIC transports, or a system-wide tunnel.
+- Per-peer rate limiting, quotas, distributed abuse controls, and operational monitoring.
+- Independent security audit, formal protocol analysis, or penetration testing.
 
-A future key schedule should use an established KDF (for example HKDF-SHA-256) over a transcript-bound authenticated ephemeral shared secret, derive separate client-to-server and server-to-client keys and nonce prefixes with explicit labels, and define key-confirmation and rekey transitions. Those statements are design requirements, not a claim that this mechanism already exists in code.
+## Deployment requirements
+
+Use a 256-bit or stronger random token. Never pass it as a process command-line argument or commit it to source control. Protect the token and server private key with OS permissions or a secret manager. Use a publicly trusted certificate for real deployments. Restrict firewall access and run the server unprivileged.
+
+ABP is experimental and must not be advertised as independently audited or production-ready.
