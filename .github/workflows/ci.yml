@@ -45,6 +45,19 @@ jobs:
       - name: Build release binaries
         run: cargo build --locked --workspace --bins --release
 
+      - name: Smoke test all CLI binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            suffix=".exe"
+          else
+            suffix=""
+          fi
+          for binary in abp-server abp-client abp-forward abp-socks; do
+            "target/release/${binary}${suffix}" --help
+          done
+
       - name: Upload ABP node binaries
         uses: actions/upload-artifact@v4
         with:
@@ -131,3 +144,6 @@ jobs:
 
       - name: Build ABP server image
         run: docker build --tag abp-server:ci .
+
+      - name: Smoke test container entry point
+        run: docker run --rm abp-server:ci --help
