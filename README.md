@@ -22,7 +22,7 @@
 - Application-level bearer-token authentication inside the encrypted TLS session. Tokens must contain at least 32 bytes; the server keeps a SHA-256 digest and compares it in constant time.
 - Data echo, Ping/Pong, Open/OpenOk, and Close frames.
 - TCP byte-stream forwarding to literal IP:port destinations explicitly allowlisted by the server administrator.
-- SOCKS5 no-authentication CONNECT support; domain names are resolved by the client and the resulting literal IP:port is still checked against the server allowlist.
+- SOCKS5 no-authentication CONNECT and UDP ASSOCIATE support. UDP datagrams (including domain-name destinations) are carried inside the authenticated TLS stream; the server resolves domain names and enforces its exact IP:port allowlist.
 - Bounded connection count, bounded TLS handshake time, frame timeouts, and graceful Ctrl+C listener shutdown.
 - Automated formatting, Clippy, unit, integration, dependency-audit, and release-build checks on Linux, Windows, and macOS.
 
@@ -125,7 +125,7 @@ cargo run --release -p abp-node --bin abp-socks -- \
   --server-name vpn.example.com --ca trusted-ca.pem
 ```
 
-Configure an application to use SOCKS5 at 127.0.0.1 port 1080. Only the SOCKS5 CONNECT command is supported; BIND and UDP ASSOCIATE are not. The local SOCKS5 listener uses no local password authentication and refuses non-loopback bind addresses. The fixed-target forwarder has the same loopback-only rule. Domain names are resolved by the client before the Open request; DNS queries therefore use the client's normal resolver and are not sent through ABP. The server receives a literal IP:port and enforces its exact allowlist.
+Configure an application to use SOCKS5 at 127.0.0.1 port 1080. SOCKS5 CONNECT and UDP ASSOCIATE are supported; BIND and SOCKS5 UDP fragmentation (FRAG) are not. UDP packets are encapsulated in the authenticated TLS connection, so the server does not expose a separate UDP listener. The local SOCKS5 listener uses no local password authentication and refuses non-loopback bind addresses. The fixed-target forwarder has the same loopback-only rule. For TCP CONNECT, domain names are resolved by the client before the Open request. For UDP ASSOCIATE, domain names are sent inside TLS and resolved by the server; at least one resulting IP:port must exactly match the server allowlist. Each UDP destination is checked independently.
 
 For a deployed server, use a certificate issued by a CA the client trusts, use the certificate's DNS name as --server-name, and protect the private key and token with OS secret-management facilities. Never disable certificate verification.
 
@@ -157,8 +157,8 @@ A hardened example systemd template and setup guide are available in [systemd/](
 
 ## Current limitations
 
-- Only TCP is implemented; UDP and QUIC are not.
-- The forwarder and SOCKS5 local listeners do not authenticate local applications and are hard-restricted to loopback; SOCKS5 supports unauthenticated CONNECT only.
+- TCP forwarding and SOCKS5 UDP ASSOCIATE are implemented. UDP is carried reliably inside the TLS/TCP connection; QUIC is not implemented.
+- The forwarder and SOCKS5 local listeners do not authenticate local applications and are hard-restricted to loopback. SOCKS5 supports unauthenticated CONNECT and UDP ASSOCIATE; BIND and UDP fragmentation are not supported.
 - Neither the forwarder nor SOCKS5 proxy is a system-wide IP tunnel or VPN.
 - The server uses a shared high-entropy bearer token; user identities, token rotation, revocation, and a management API do not yet exist.
 - No Android VPNService app, Windows GUI, Linux TUN client, macOS Network Extension client, or manager exists yet. The Rust command-line binaries do build for Windows and macOS.

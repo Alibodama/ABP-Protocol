@@ -7,6 +7,7 @@
 pub mod client;
 pub mod protocol;
 pub mod server;
+pub mod socks5_udp;
 pub mod tls;
 
 use anyhow::{bail, Context, Result};

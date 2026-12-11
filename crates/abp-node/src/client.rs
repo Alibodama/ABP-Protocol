@@ -12,7 +12,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    net::{lookup_host, TcpStream},
+    net::{lookup_host, TcpStream, UdpSocket},
     time::timeout,
 };
 use tokio_rustls::{client::TlsStream, rustls::ClientConfig, TlsConnector};
@@ -141,9 +141,9 @@ pub async fn forward_socket(
     relay_stream(local, tls).await
 }
 
-/// Handles one unauthenticated SOCKS5 CONNECT request over a local TCP socket,
-/// then forwards it through an authenticated ABP connection. Bind the listener
-/// to loopback unless a separate local access-control mechanism is configured.
+/// Handles one local SOCKS5 session. CONNECT uses an ABP TCP stream;
+/// UDP ASSOCIATE carries complete SOCKS5 UDP datagrams inside the same TLS 1.3
+/// connection. Keep this listener bound to loopback.
 pub async fn socks5_forward_socket(
     mut local: TcpStream,
     server_address: SocketAddr,
@@ -154,29 +154,40 @@ pub async fn socks5_forward_socket(
     local
         .set_nodelay(true)
         .context("enabling local TCP_NODELAY")?;
-    let remote_target = read_socks5_target(&mut local).await?;
 
-    let tls = match open_forward_stream(
-        server_address,
-        server_name_text,
-        config,
-        token.as_bytes(),
-        remote_target,
-    )
-    .await
-    {
-        Ok(tls) => tls,
-        Err(error) => {
-            let _ = send_socks5_reply(&mut local, 0x01).await;
-            return Err(error);
+    match read_socks5_request(&mut local).await? {
+        Socks5Command::Connect(remote_target) => {
+            let tls = match open_forward_stream(
+                server_address,
+                server_name_text,
+                config,
+                token.as_bytes(),
+                remote_target,
+            )
+            .await
+            {
+                Ok(tls) => tls,
+                Err(error) => {
+                    let _ = send_socks5_reply(&mut local, 0x01).await;
+                    return Err(error);
+                }
+            };
+
+            send_socks5_reply(&mut local, 0x00).await?;
+            relay_stream(local, tls).await
         }
-    };
-
-    send_socks5_reply(&mut local, 0x00).await?;
-    relay_stream(local, tls).await
+        Socks5Command::UdpAssociate => {
+            socks5_udp_associate(local, server_address, server_name_text, config, token).await
+        }
+    }
 }
 
-async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
+enum Socks5Command {
+    Connect(SocketAddr),
+    UdpAssociate,
+}
+
+async fn read_socks5_request(local: &mut TcpStream) -> Result<Socks5Command> {
     let mut greeting = [0u8; 2];
     read_local_exact(local, &mut greeting).await?;
     if greeting[0] != 5 || greeting[1] == 0 {
@@ -198,23 +209,24 @@ async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
         send_socks5_reply(local, 0x01).await?;
         bail!("invalid SOCKS5 request header");
     }
-    if request[1] != 0x01 {
+    if request[1] != 0x01 && request[1] != 0x03 {
         send_socks5_reply(local, 0x07).await?;
-        bail!("only SOCKS5 CONNECT is supported");
+        bail!("only SOCKS5 CONNECT and UDP ASSOCIATE are supported");
     }
+    let is_udp = request[1] == 0x03;
 
-    let target = match request[3] {
+    let (host, port) = match request[3] {
         0x01 => {
             let mut address = [0u8; 4];
             read_local_exact(local, &mut address).await?;
             let port = read_socks5_port(local).await?;
-            SocketAddr::new(IpAddr::V4(Ipv4Addr::from(address)), port)
+            (Ipv4Addr::from(address).to_string(), port)
         }
         0x04 => {
             let mut address = [0u8; 16];
             read_local_exact(local, &mut address).await?;
             let port = read_socks5_port(local).await?;
-            SocketAddr::new(IpAddr::V6(Ipv6Addr::from(address)), port)
+            (Ipv6Addr::from(address).to_string(), port)
         }
         0x03 => {
             let mut length = [0u8; 1];
@@ -225,33 +237,19 @@ async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
             }
             let mut domain_bytes = vec![0u8; length[0] as usize];
             read_local_exact(local, &mut domain_bytes).await?;
-            let port = read_socks5_port(local).await?;
             let domain = match std::str::from_utf8(&domain_bytes) {
-                Ok(domain) => domain,
+                Ok(domain) if !domain.is_empty() => domain.to_owned(),
+                Ok(_) => {
+                    send_socks5_reply(local, 0x04).await?;
+                    bail!("SOCKS5 domain name is empty");
+                }
                 Err(error) => {
                     send_socks5_reply(local, 0x04).await?;
                     return Err(error).context("SOCKS5 domain name is not valid UTF-8");
                 }
             };
-            let mut addresses =
-                match timeout(SOCKS_HANDSHAKE_TIMEOUT, lookup_host((domain, port))).await {
-                    Ok(Ok(addresses)) => addresses,
-                    Ok(Err(error)) => {
-                        send_socks5_reply(local, 0x04).await?;
-                        return Err(error).context("resolving SOCKS5 destination");
-                    }
-                    Err(_) => {
-                        send_socks5_reply(local, 0x04).await?;
-                        bail!("resolving SOCKS5 destination timed out");
-                    }
-                };
-            match addresses.next() {
-                Some(address) => address,
-                None => {
-                    send_socks5_reply(local, 0x04).await?;
-                    bail!("SOCKS5 destination could not be resolved");
-                }
-            }
+            let port = read_socks5_port(local).await?;
+            (domain, port)
         }
         _ => {
             send_socks5_reply(local, 0x08).await?;
@@ -259,11 +257,169 @@ async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
         }
     };
 
-    if target.port() == 0 {
+    if is_udp {
+        return Ok(Socks5Command::UdpAssociate);
+    }
+    if port == 0 {
         send_socks5_reply(local, 0x08).await?;
         bail!("SOCKS5 destination port must be non-zero");
     }
-    Ok(target)
+
+    if let Ok(address) = host.parse::<IpAddr>() {
+        return Ok(Socks5Command::Connect(SocketAddr::new(address, port)));
+    }
+    let mut addresses =
+        match timeout(SOCKS_HANDSHAKE_TIMEOUT, lookup_host((host.as_str(), port))).await {
+            Ok(Ok(addresses)) => addresses,
+            Ok(Err(error)) => {
+                send_socks5_reply(local, 0x04).await?;
+                return Err(error).context("resolving SOCKS5 destination");
+            }
+            Err(_) => {
+                send_socks5_reply(local, 0x04).await?;
+                bail!("resolving SOCKS5 destination timed out");
+            }
+        };
+    match addresses.next() {
+        Some(address) => Ok(Socks5Command::Connect(address)),
+        None => {
+            send_socks5_reply(local, 0x04).await?;
+            bail!("SOCKS5 destination could not be resolved");
+        }
+    }
+}
+
+/// Backwards-compatible CONNECT-only parser used by the parser unit tests.
+#[cfg(test)]
+async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
+    match read_socks5_request(local).await? {
+        Socks5Command::Connect(target) => Ok(target),
+        Socks5Command::UdpAssociate => bail!("SOCKS5 request is UDP ASSOCIATE, not CONNECT"),
+    }
+}
+
+async fn socks5_udp_associate(
+    mut local: TcpStream,
+    server_address: SocketAddr,
+    server_name_text: &str,
+    config: Arc<ClientConfig>,
+    token: Arc<Zeroizing<String>>,
+) -> Result<()> {
+    let local_ip = local.local_addr()?.ip();
+    let client_ip = local.peer_addr()?.ip();
+    let udp = UdpSocket::bind(SocketAddr::new(local_ip, 0))
+        .await
+        .context("binding local SOCKS5 UDP relay")?;
+
+    let mut tls =
+        connect_authenticated(server_address, server_name_text, config, token.as_bytes()).await?;
+    send_limited(
+        &mut tls,
+        &Frame::new(MessageType::Open, 0, b"UDP/1".to_vec())?,
+    )
+    .await?;
+    let response = read_limited(&mut tls).await?;
+    if response.header.message_type != MessageType::OpenOk
+        || response.header.stream_id != 0
+        || response.payload.as_slice() != b"UDP/1"
+    {
+        bail!("ABP server did not accept SOCKS5 UDP association");
+    }
+
+    send_socks5_bound_reply(&mut local, udp.local_addr()?).await?;
+    let (mut control_reader, _control_writer) = tokio::io::split(local);
+    let (mut tls_reader, mut tls_writer) = tokio::io::split(tls);
+    let mut udp_buffer = vec![0u8; 65_535];
+    let mut control_buffer = [0u8; 256];
+    let mut client_endpoint: Option<SocketAddr> = None;
+
+    loop {
+        tokio::select! {
+            received = udp.recv_from(&mut udp_buffer) => {
+                let (length, source) = received.context("receiving local SOCKS5 UDP datagram")?;
+                if source.ip() != client_ip {
+                    continue;
+                }
+                let packet = &udp_buffer[..length];
+                if crate::socks5_udp::parse_datagram(packet).is_err() {
+                    continue;
+                }
+                match client_endpoint {
+                    Some(endpoint) if endpoint != source => continue,
+                    Some(_) => {}
+                    None => client_endpoint = Some(source),
+                }
+                send_limited(
+                    &mut tls_writer,
+                    &Frame::new(MessageType::Data, 0, packet.to_vec())?,
+                ).await?;
+            }
+            frame_result = timeout(STREAM_TIMEOUT, read_frame(&mut tls_reader)) => {
+                let frame = frame_result.context("waiting for upstream SOCKS5 UDP response timed out")??;
+                if frame.header.stream_id != 0 {
+                    bail!("non-zero stream ID in SOCKS5 UDP association");
+                }
+                match frame.header.message_type {
+                    MessageType::Data => {
+                        if let Some(endpoint) = client_endpoint {
+                            udp.send_to(&frame.payload, endpoint)
+                                .await
+                                .context("sending SOCKS5 UDP response to local application")?;
+                        }
+                    }
+                    MessageType::Ping => {
+                        send_limited(
+                            &mut tls_writer,
+                            &Frame::new(MessageType::Pong, 0, frame.payload)?,
+                        ).await?;
+                    }
+                    MessageType::Close => {
+                        send_limited(
+                            &mut tls_writer,
+                            &Frame::new(MessageType::Close, 0, Vec::new())?,
+                        ).await?;
+                        return Ok(());
+                    }
+                    MessageType::Error => bail!("ABP server terminated SOCKS5 UDP association"),
+                    _ => bail!("unexpected ABP message in SOCKS5 UDP association"),
+                }
+            }
+            control_result = timeout(STREAM_TIMEOUT, control_reader.read(&mut control_buffer)) => {
+                match control_result {
+                    Ok(Ok(0)) => {
+                        send_limited(
+                            &mut tls_writer,
+                            &Frame::new(MessageType::Close, 0, Vec::new())?,
+                        ).await?;
+                        return Ok(());
+                    }
+                    Ok(Ok(_)) => {}
+                    Ok(Err(error)) => return Err(error).context("reading SOCKS5 control connection"),
+                    Err(_) => bail!("SOCKS5 UDP control connection timed out"),
+                }
+            }
+        }
+    }
+}
+
+async fn send_socks5_bound_reply(local: &mut TcpStream, address: SocketAddr) -> Result<()> {
+    let mut response = vec![5, 0, 0];
+    match address {
+        SocketAddr::V4(address) => {
+            response.push(0x01);
+            response.extend_from_slice(&address.ip().octets());
+            response.extend_from_slice(&address.port().to_be_bytes());
+        }
+        SocketAddr::V6(address) => {
+            response.push(0x04);
+            response.extend_from_slice(&address.ip().octets());
+            response.extend_from_slice(&address.port().to_be_bytes());
+        }
+    }
+    timeout(SOCKS_HANDSHAKE_TIMEOUT, local.write_all(&response))
+        .await
+        .context("writing SOCKS5 UDP relay address timed out")?
+        .context("writing SOCKS5 UDP relay address")
 }
 
 async fn read_socks5_port(local: &mut TcpStream) -> Result<u16> {
@@ -402,7 +558,9 @@ mod socks5_tests {
         let address = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.unwrap();
-            read_socks5_target(&mut socket).await
+            let result = read_socks5_target(&mut socket).await;
+            socket.shutdown().await.unwrap();
+            result
         });
 
         let mut client = TcpStream::connect(address).await.unwrap();
