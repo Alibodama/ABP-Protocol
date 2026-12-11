@@ -1,6 +1,6 @@
 use abp_node::{client, resolve_socket_addr, tls};
 use anyhow::{Context, Result};
-use std::{env, net::SocketAddr};
+use std::env;
 use zeroize::Zeroizing;
 
 fn option(args: &[String], name: &str) -> Result<String> {
