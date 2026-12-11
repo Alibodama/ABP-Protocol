@@ -32,7 +32,7 @@ The working transport delegates key agreement, transcript authentication, traffi
 
 ## Forwarding and resource controls
 
-The server only connects to literal IP:port values listed in ABP_ALLOWED_TARGETS; this avoids accepting arbitrary hostnames at the server and reduces open-proxy and DNS-rebinding risks. SOCKS5 domain names are resolved on the client; the resulting IP:port must still be allowlisted by the server. The SOCKS5 listener has no password authentication and should bind to loopback.
+The server only connects to literal IP:port values listed in ABP_ALLOWED_TARGETS; this avoids accepting arbitrary hostnames at the server and reduces open-proxy and DNS-rebinding risks. SOCKS5 domain names are resolved on the client; the resulting IP:port must still be allowlisted by the server. The SOCKS5 and fixed-target local listeners have no local password authentication; their binaries reject non-loopback bind addresses.
 
 The server limits concurrent connections to 128, the TLS handshake and target connect to 10 seconds, frame/stream I/O to 300 seconds, and each payload to 1 MiB. The current alpha supports stream ID 0 only.
 
