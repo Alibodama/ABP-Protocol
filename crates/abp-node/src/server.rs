@@ -206,17 +206,22 @@ where
     let (mut upstream_reader, mut upstream_writer) = tokio::io::split(upstream);
     let mut buffer = [0u8; RELAY_CHUNK_SIZE];
     let mut client_closed = false;
+    let mut upstream_closed = false;
 
     loop {
+        if client_closed && upstream_closed {
+            break;
+        }
         tokio::select! {
-            read_result = timeout(FRAME_TIMEOUT, upstream_reader.read(&mut buffer)) => {
+            read_result = timeout(FRAME_TIMEOUT, upstream_reader.read(&mut buffer)), if !upstream_closed => {
                 let count = read_result.context("upstream read timed out")??;
                 if count == 0 {
                     send_frame(
                         &mut tls_writer,
                         &Frame::new(MessageType::Close, 0, Vec::new())?,
                     ).await?;
-                    break;
+                    upstream_closed = true;
+                    continue;
                 }
                 let payload = buffer[..count].to_vec();
                 send_frame(
