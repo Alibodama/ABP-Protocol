@@ -1,4 +1,6 @@
-use abp_node::{client::forward_socket, ensure_loopback_listener, resolve_socket_addr, tls, token_digest};
+use abp_node::{
+    client::forward_socket, ensure_loopback_listener, resolve_socket_addr, tls, token_digest,
+};
 use anyhow::{Context, Result};
 use std::{env, net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::Semaphore, time::timeout};
