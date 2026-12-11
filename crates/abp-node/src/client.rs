@@ -225,6 +225,7 @@ async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
             }
             let mut domain_bytes = vec![0u8; length[0] as usize];
             read_local_exact(local, &mut domain_bytes).await?;
+            let port = read_socks5_port(local).await?;
             let domain = match std::str::from_utf8(&domain_bytes) {
                 Ok(domain) => domain,
                 Err(error) => {
@@ -232,7 +233,6 @@ async fn read_socks5_target(local: &mut TcpStream) -> Result<SocketAddr> {
                     return Err(error).context("SOCKS5 domain name is not valid UTF-8");
                 }
             };
-            let port = read_socks5_port(local).await?;
             let mut addresses =
                 match timeout(SOCKS_HANDSHAKE_TIMEOUT, lookup_host((domain, port))).await {
                     Ok(Ok(addresses)) => addresses,
