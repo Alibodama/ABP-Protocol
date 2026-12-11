@@ -23,6 +23,8 @@ pub enum MessageType {
     Error = 8,
     Auth = 9,
     AuthOk = 10,
+    Open = 11,
+    OpenOk = 12,
 }
 
 impl TryFrom<u8> for MessageType {
@@ -40,6 +42,8 @@ impl TryFrom<u8> for MessageType {
             8 => Ok(Self::Error),
             9 => Ok(Self::Auth),
             10 => Ok(Self::AuthOk),
+            11 => Ok(Self::Open),
+            12 => Ok(Self::OpenOk),
             other => Err(FrameError::UnknownMessageType(other)),
         }
     }
@@ -220,9 +224,11 @@ mod tests {
     }
 
     #[test]
-    fn auth_message_types_are_recognized() {
+    fn auth_and_open_message_types_are_recognized() {
         assert_eq!(MessageType::try_from(9), Ok(MessageType::Auth));
         assert_eq!(MessageType::try_from(10), Ok(MessageType::AuthOk));
+        assert_eq!(MessageType::try_from(11), Ok(MessageType::Open));
+        assert_eq!(MessageType::try_from(12), Ok(MessageType::OpenOk));
     }
 
     #[test]

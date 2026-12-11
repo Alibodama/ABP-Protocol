@@ -52,8 +52,10 @@ jobs:
           path: |
             target/release/abp-server
             target/release/abp-client
+            target/release/abp-forward
             target/release/abp-server.exe
             target/release/abp-client.exe
+            target/release/abp-forward.exe
           if-no-files-found: error
           retention-days: 14
 

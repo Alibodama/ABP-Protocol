@@ -6,7 +6,8 @@
 - Client certificate validation uses a configured root store and the supplied DNS server name. Certificate verification is mandatory.
 - Application authorization uses a bearer token sent only inside the TLS-protected channel.
 - Tokens outside 32–512 bytes are rejected. Server-side comparison is performed on SHA-256 digests using constant-time equality.
-- The server limits connections to 128, handshakes to 10 seconds, frame I/O to 300 seconds, and frame payloads to 1 MiB.
+- The server connects only to literal IP:port destinations explicitly listed in ABP_ALLOWED_TARGETS.
+- The server limits connections to 128, handshakes and target connects to 10 seconds, frame/stream I/O to 300 seconds, and frame payloads to 1 MiB.
 - Frame parsing rejects invalid magic/version/type, reserved flags, invalid lengths, trailing bytes, and unsupported stream IDs.
 
 ## Experimental separate record primitive
@@ -17,12 +18,12 @@ The abp-crypto crate provides a ChaCha20-Poly1305 ordered-record primitive with 
 
 - Per-user identities, authorization policies, token rotation, token revocation, and multi-user management.
 - Mutual TLS client certificates.
-- IP packet forwarding, TUN/TAP integration, routing, DNS handling, UDP/QUIC transports, or a system-wide tunnel.
+- System-wide IP packet forwarding, TUN/TAP integration, route management, DNS handling, UDP/QUIC transports, or Android/Windows/macOS graphical clients.
 - Per-peer rate limiting, quotas, distributed abuse controls, and operational monitoring.
 - Independent security audit, formal protocol analysis, or penetration testing.
 
 ## Deployment requirements
 
-Use a 256-bit or stronger random token. Never pass it as a process command-line argument or commit it to source control. Protect the token and server private key with OS permissions or a secret manager. Use a publicly trusted certificate for real deployments. Restrict firewall access and run the server unprivileged.
+Use a 256-bit or stronger random token. Never pass it as a process command-line argument or commit it to source control. Protect the token and server private key with OS permissions or a secret manager. Use a publicly trusted certificate for real deployments. Restrict firewall access and run the server unprivileged. Allowlist only the destination IP:port pairs that clients are permitted to reach.
 
 ABP is experimental and must not be advertised as independently audited or production-ready.

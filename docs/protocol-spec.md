@@ -1,6 +1,6 @@
 # ABP/1 Protocol Specification — experimental draft
 
-**Status:** experimental pre-release wire contract. ABP/1 is an application protocol carried inside a TLS 1.3 stream. This draft describes the implemented TCP framing and message exchange only. It is not a complete VPN/tunneling specification or an interoperable Internet standard.
+**Status:** experimental pre-release wire contract. ABP/1 is an application protocol carried inside a TLS 1.3 stream. This draft describes the implemented TCP framing, authentication, echo, and single-target relay messages only. It is not a complete VPN/tunneling specification or an interoperable Internet standard.
 
 ## 1. Secure transport
 
@@ -34,15 +34,17 @@ The body is exactly payload_length bytes. Truncated frames, trailing bytes, inva
 | 1 | ClientHello | Reserved; not used by the TLS profile |
 | 2 | ServerHello | Reserved; not used by the TLS profile |
 | 3 | ClientFinish | Reserved; not used by the TLS profile |
-| 4 | Data | Server echoes payload to the authenticated client |
-| 5 | Close | Closes the ABP session; server acknowledges |
+| 4 | Data | Echo payload in echo mode; relay payload bytes in an opened TCP forward |
+| 5 | Close | Ends echo mode or half-closes the client-to-target direction |
 | 6 | Ping | Server returns Pong with the same payload |
 | 7 | Pong | Accepted and ignored by server |
-| 8 | Error | Generic protocol/authentication error response |
+| 8 | Error | Generic protocol/authentication/target error response |
 | 9 | Auth | Client bearer-token authentication payload |
 | 10 | AuthOk | Successful authentication acknowledgement; payload is ASCII ABP/1 |
+| 11 | Open | UTF-8 literal IP:port requested for TCP forwarding |
+| 12 | OpenOk | Server connected to the requested allowlisted target |
 
-The token is never sent outside TLS. The server returns the same generic authentication failure text for malformed or incorrect bearer credentials. Error payload text is diagnostic and must not be used as a machine-stable error code.
+The token is never sent outside TLS. Open targets must parse as a literal SocketAddr; DNS names are not accepted in this alpha. The server checks exact membership in its ABP_ALLOWED_TARGETS configuration before opening a remote TCP connection.
 
 ## 5. TCP state machine
 
@@ -50,15 +52,21 @@ The token is never sent outside TLS. The server returns the same generic authent
 2. TLS 1.3 handshake completes and the client validates the server certificate and peer name.
 3. Client sends one Auth frame on stream 0 with a 32–512 byte token payload.
 4. Server validates the token and replies with AuthOk or Error. No application data is accepted before AuthOk.
-5. Client and server exchange Data, Ping, and Pong frames. In this alpha, Data is echoed; no destination selection or forwarding exists.
-6. Client sends Close; server acknowledges with Close and terminates the session.
+5. Client may use echo mode by sending Data, or open forwarding mode by sending Open with a literal IP:port.
+6. In forwarding mode, the server connects only to a target exactly present in ABP_ALLOWED_TARGETS. It replies OpenOk or Error.
+7. During forwarding, Data payload bytes are relayed in bounded 16 KiB chunks between the local TCP connection and the selected upstream TCP socket.
+8. Close half-closes the client-to-target direction; the server may continue relaying the upstream response until the target closes. The server then sends Close to finish the ABP connection.
 
-The server allows up to 128 concurrent connections, applies a 10-second TLS handshake timeout, and uses a 300-second read/write frame timeout. The payload ceiling is 1 MiB.
+The server allows up to 128 concurrent connections, applies a 10-second TLS handshake and target-connect timeout, uses a 300-second frame/stream I/O timeout, and limits each payload to 1 MiB. The local forwarder also caps concurrent local sessions at 128.
 
-## 6. Record-protection crate
+## 6. Echo mode
+
+For diagnostics, a client may send Data without first sending Open. The server returns the same Data payload. This mode proves end-to-end framing but does not forward to an external target.
+
+## 7. Record-protection crate
 
 The separate abp-crypto crate contains a sequence-numbered ChaCha20-Poly1305 record primitive. It is experimental and is not integrated into the TCP transport. Its keys and nonce prefixes are caller-supplied; no ABP key exchange or key schedule currently provisions them. It must not be treated as an additional independent protection layer or deployed directly.
 
-## 7. Compatibility
+## 8. Compatibility
 
 Version 1 flags are reserved and must remain zero. Any incompatible change to header layout, message identifiers, authentication behavior, or stream semantics requires a protocol version change and conformance tests. New optional semantics must not change the interpretation of existing messages.

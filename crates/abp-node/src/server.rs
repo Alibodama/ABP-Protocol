@@ -1,12 +1,10 @@
-use crate::{
-    protocol::{read_frame, write_frame},
-    token_digest,
-};
+use crate::{protocol::{read_frame, write_frame}, token_digest};
 use abp_wire::{Frame, MessageType};
 use anyhow::{bail, Context, Result};
-use std::{sync::Arc, time::Duration};
+use std::{collections::HashSet, net::SocketAddr, sync::Arc, time::Duration};
 use subtle::ConstantTimeEq;
 use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
     sync::Semaphore,
     time::timeout,
@@ -17,14 +15,18 @@ use zeroize::{Zeroize, Zeroizing};
 const MAX_CONNECTIONS: usize = 128;
 const TLS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(300);
+const TARGET_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const RELAY_CHUNK_SIZE: usize = 16 * 1024;
 
 pub async fn run(
     listener: TcpListener,
     tls_config: Arc<ServerConfig>,
     expected_token_hash: Zeroizing<[u8; 32]>,
+    allowed_targets: HashSet<SocketAddr>,
 ) -> Result<()> {
     let acceptor = Arc::new(TlsAcceptor::from(tls_config));
     let token_hash = Arc::new(expected_token_hash);
+    let allowed_targets = Arc::new(allowed_targets);
     let permits = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     let shutdown = tokio::signal::ctrl_c();
     tokio::pin!(shutdown);
@@ -48,8 +50,11 @@ pub async fn run(
                 };
                 let acceptor = acceptor.clone();
                 let token_hash = token_hash.clone();
+                let allowed_targets = allowed_targets.clone();
                 tokio::spawn(async move {
-                    if let Err(error) = serve_connection(socket, acceptor, token_hash).await {
+                    if let Err(error) =
+                        serve_connection(socket, acceptor, token_hash, allowed_targets).await
+                    {
                         eprintln!("ABP connection from {peer} closed: {error:#}");
                     }
                     drop(permit);
@@ -64,6 +69,7 @@ pub async fn serve_connection(
     socket: TcpStream,
     acceptor: Arc<TlsAcceptor>,
     expected_token_hash: Arc<Zeroizing<[u8; 32]>>,
+    allowed_targets: Arc<HashSet<SocketAddr>>,
 ) -> Result<()> {
     let mut stream = timeout(TLS_HANDSHAKE_TIMEOUT, acceptor.accept(socket))
         .await
@@ -105,6 +111,32 @@ pub async fn serve_connection(
             bail!("non-zero stream id is not supported by this alpha");
         }
         match frame.header.message_type {
+            MessageType::Open => {
+                let target_text = std::str::from_utf8(&frame.payload)
+                    .context("ABP Open target must be UTF-8")?;
+                let target: SocketAddr = target_text
+                    .parse()
+                    .context("ABP Open target must be a literal IP socket address")?;
+                if !allowed_targets.contains(&target) {
+                    send_error(&mut stream, b"target not allowed").await?;
+                    bail!("requested target is not in the server allowlist");
+                }
+
+                let mut upstream = match timeout(TARGET_CONNECT_TIMEOUT, TcpStream::connect(target))
+                    .await
+                    .context("connecting to allowed target timed out")?
+                {
+                    Ok(socket) => socket,
+                    Err(error) => {
+                        send_error(&mut stream, b"target unavailable").await?;
+                        return Err(error).context("connecting to allowed target");
+                    }
+                };
+                upstream.set_nodelay(true).context("setting upstream TCP_NODELAY")?;
+                send_frame(&mut stream, &Frame::new(MessageType::OpenOk, 0, Vec::new())?)
+                    .await?;
+                return relay(stream, upstream).await;
+            }
             MessageType::Data => {
                 send_frame(
                     &mut stream,
@@ -121,12 +153,72 @@ pub async fn serve_connection(
             }
             MessageType::Pong => {}
             MessageType::Close => {
-                send_frame(&mut stream, &Frame::new(MessageType::Close, 0, Vec::new())?).await?;
+                send_frame(&mut stream, &Frame::new(MessageType::Close, 0, Vec::new())?)
+                    .await?;
                 break;
             }
             _ => {
                 send_error(&mut stream, b"unexpected message type").await?;
                 bail!("unexpected message type");
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn relay<T>(tls: T, upstream: TcpStream) -> Result<()>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let (mut tls_reader, mut tls_writer) = tokio::io::split(tls);
+    let (mut upstream_reader, mut upstream_writer) = tokio::io::split(upstream);
+    let mut buffer = [0u8; RELAY_CHUNK_SIZE];
+    let mut client_closed = false;
+
+    loop {
+        tokio::select! {
+            read_result = timeout(FRAME_TIMEOUT, upstream_reader.read(&mut buffer)) => {
+                let count = read_result.context("upstream read timed out")??;
+                if count == 0 {
+                    send_frame(
+                        &mut tls_writer,
+                        &Frame::new(MessageType::Close, 0, Vec::new())?,
+                    ).await?;
+                    break;
+                }
+                let payload = buffer[..count].to_vec();
+                send_frame(
+                    &mut tls_writer,
+                    &Frame::new(MessageType::Data, 0, payload)?,
+                ).await?;
+            }
+            frame_result = timeout(FRAME_TIMEOUT, read_frame(&mut tls_reader)), if !client_closed => {
+                let frame = frame_result.context("waiting for client data timed out")??;
+                if frame.header.stream_id != 0 {
+                    send_frame(
+                        &mut tls_writer,
+                        &Frame::new(MessageType::Error, 0, b"unsupported stream id".to_vec())?,
+                    ).await?;
+                    bail!("non-zero stream ID in relay");
+                }
+                match frame.header.message_type {
+                    MessageType::Data => {
+                        timeout(FRAME_TIMEOUT, upstream_writer.write_all(&frame.payload))
+                            .await
+                            .context("upstream write timed out")??;
+                    }
+                    MessageType::Ping => {
+                        send_frame(
+                            &mut tls_writer,
+                            &Frame::new(MessageType::Pong, 0, frame.payload)?,
+                        ).await?;
+                    }
+                    MessageType::Close => {
+                        upstream_writer.shutdown().await.context("half-closing upstream")?;
+                        client_closed = true;
+                    }
+                    _ => bail!("unexpected message type during TCP relay"),
+                }
             }
         }
     }

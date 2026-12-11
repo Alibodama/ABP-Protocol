@@ -1,6 +1,6 @@
 use abp_node::{server, tls, token_digest};
 use anyhow::{Context, Result};
-use std::{env, net::SocketAddr};
+use std::{collections::HashSet, env, net::SocketAddr};
 use tokio::net::TcpListener;
 use zeroize::Zeroizing;
 
@@ -14,6 +14,18 @@ fn option(args: &[String], name: &str) -> Result<String> {
         .ok_or_else(|| anyhow::anyhow!("missing value for {name}"))
 }
 
+fn allowed_targets() -> Result<HashSet<SocketAddr>> {
+    let raw = env::var("ABP_ALLOWED_TARGETS").unwrap_or_default();
+    let mut targets = HashSet::new();
+    for item in raw.split(',').map(str::trim).filter(|item| !item.is_empty()) {
+        targets.insert(
+            item.parse::<SocketAddr>()
+                .with_context(|| format!("invalid literal IP:port in ABP_ALLOWED_TARGETS: {item}"))?,
+        );
+    }
+    Ok(targets)
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
@@ -22,6 +34,7 @@ async fn main() -> Result<()> {
             "Usage: abp-server --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem"
         );
         println!("Required environment: ABP_SERVER_TOKEN (at least 32 random bytes).");
+        println!("Optional environment: ABP_ALLOWED_TARGETS=203.0.113.5:443,198.51.100.10:80");
         return Ok(());
     }
 
@@ -35,6 +48,7 @@ async fn main() -> Result<()> {
             .context("ABP_SERVER_TOKEN environment variable is required")?,
     );
     let token_hash = token_digest(token.as_bytes())?;
+    let targets = allowed_targets()?;
 
     let tls_config = tls::load_server_config(cert, key)?;
     let listener = TcpListener::bind(listen)
@@ -43,7 +57,8 @@ async fn main() -> Result<()> {
     let actual = listener.local_addr()?;
     println!("ABP/1 TLS 1.3 server listening on {actual}");
     println!("Maximum concurrent connections: 128; per-frame limit: 1 MiB");
+    println!("Authorized TCP forwarding targets: {}", targets.len());
 
-    server::run(listener, tls_config, token_hash).await?;
+    server::run(listener, tls_config, token_hash, targets).await?;
     Ok(())
 }
