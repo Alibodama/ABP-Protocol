@@ -8,8 +8,8 @@
 - [x] Server certificate validation and high-entropy bearer-token authentication.
 - [x] Data echo, Ping/Pong, Open/OpenOk, and Close messages.
 - [x] Local fixed-target TCP forwarder with exact server-side allowlisting.
-- [x] Local SOCKS5 no-auth CONNECT client using the same ABP allowlist.
-- [x] Unit and end-to-end tests for TLS client/server and TCP forwarding.
+- [x] Local SOCKS5 no-auth CONNECT and UDP ASSOCIATE client using the same exact IP:port allowlist.
+- [x] Unit and end-to-end tests for TLS client/server, TCP forwarding, and SOCKS5 UDP datagram round trips.
 - [x] CI formatting, Clippy, tests, dependency audit, and release binaries on Linux, Windows, and macOS.
 - [ ] Independent protocol and security review.
 
@@ -31,7 +31,7 @@
 
 ## Beta — additional transports and clients
 
-- [ ] UDP behavior and explicit loss/reordering policy.
+- [x] SOCKS5 UDP ASSOCIATE over the authenticated TLS/TCP stream with per-datagram allowlist enforcement. UDP is reliable but inherits TCP head-of-line blocking; raw UDP transport and loss/reordering behavior remain future work.
 - [ ] QUIC adapter evaluation and interoperability tests.
 - [ ] Per-client identity and destination policy.
 - [ ] Automated platform builds and usability/security tests.
