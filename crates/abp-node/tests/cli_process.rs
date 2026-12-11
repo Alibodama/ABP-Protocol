@@ -139,7 +139,7 @@ async fn shipped_cli_programs_run_real_echo_tcp_forward_and_socks5_tcp_udp_flows
     let server_address = unused_tcp_addr();
     let allowed_targets = format!("{tcp_target},{udp_target}");
 
-    let mut server = ChildGuard::spawn(
+    let server = ChildGuard::spawn(
         Command::new(env!("CARGO_BIN_EXE_abp-server"))
             .arg("--listen")
             .arg(server_address.to_string())
@@ -179,7 +179,7 @@ async fn shipped_cli_programs_run_real_echo_tcp_forward_and_socks5_tcp_udp_flows
 
     // Exercise the actual fixed-target forwarder binary.
     let forward_address = unused_tcp_addr();
-    let mut forward = ChildGuard::spawn(
+    let forward = ChildGuard::spawn(
         Command::new(env!("CARGO_BIN_EXE_abp-forward"))
             .arg("--local")
             .arg(forward_address.to_string())
@@ -210,7 +210,7 @@ async fn shipped_cli_programs_run_real_echo_tcp_forward_and_socks5_tcp_udp_flows
 
     // Exercise SOCKS5 CONNECT using the shipped abp-socks executable.
     let socks_address = unused_tcp_addr();
-    let mut socks = ChildGuard::spawn(
+    let socks = ChildGuard::spawn(
         Command::new(env!("CARGO_BIN_EXE_abp-socks"))
             .arg("--local")
             .arg(socks_address.to_string())
