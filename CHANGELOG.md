@@ -19,6 +19,7 @@ All notable changes to ABP are recorded here.
 
 - Added a real TLS 1.3 TCP node with token authentication, echo client, allowlisted TCP forwarding, and SOCKS5 CONNECT client.
 - Added server deployment template and container packaging.
+- Committed the generated Cargo.lock and declared Rust 1.88 as the MSRV required by the resolved dependency set.
 - Enforced loopback-only binds for unauthenticated local proxy listeners.
 - Preserved independent TCP half-close behavior in the framed relay and added end-to-end coverage.
 - Added tag-triggered multi-platform pre-release packaging and SHA-256 checksums.
