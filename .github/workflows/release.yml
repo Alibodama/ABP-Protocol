@@ -35,7 +35,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Build release binaries
-        run: cargo build --workspace --bins --release
+        run: cargo build --locked --workspace --bins --release
 
       - name: Package binaries
         shell: bash
