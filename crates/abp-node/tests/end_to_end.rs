@@ -163,14 +163,7 @@ async fn socks5_connects_through_abp_to_an_allowlisted_target() {
     let token = Arc::new(Zeroizing::new(String::from_utf8(TOKEN.to_vec()).unwrap()));
     let socks_task = tokio::spawn(async move {
         let (local_socket, _) = local_listener.accept().await.unwrap();
-        socks5_forward_socket(
-            local_socket,
-            abp_address,
-            "localhost",
-            client_config,
-            token,
-        )
-        .await
+        socks5_forward_socket(local_socket, abp_address, "localhost", client_config, token).await
     });
 
     let mut application = TcpStream::connect(local_address).await.unwrap();
