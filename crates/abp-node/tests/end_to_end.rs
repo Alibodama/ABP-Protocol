@@ -185,6 +185,8 @@ async fn socks5_connects_through_abp_to_an_allowlisted_target() {
     let mut response = vec![0u8; payload.len()];
     application.read_exact(&mut response).await.unwrap();
     assert_eq!(&response, payload);
+    let mut eof = [0u8; 1];
+    assert_eq!(application.read(&mut eof).await.unwrap(), 0);
     application.shutdown().await.unwrap();
 
     socks_task.await.unwrap().unwrap();
@@ -229,6 +231,9 @@ async fn forwards_tcp_data_only_to_an_explicitly_allowed_target() {
     let mut response = [0u8; 12];
     application.read_exact(&mut response).await.unwrap();
     assert_eq!(&response, b"tunnel proof");
+    let mut eof = [0u8; 1];
+    assert_eq!(application.read(&mut eof).await.unwrap(), 0);
+    application.shutdown().await.unwrap();
 
     forward_task.await.unwrap().unwrap();
     target_task.await.unwrap();
