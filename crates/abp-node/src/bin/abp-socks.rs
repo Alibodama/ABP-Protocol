@@ -27,7 +27,7 @@ async fn main() -> Result<()> {
         );
         println!("Required environment: ABP_TOKEN.");
         println!(
-            "Only SOCKS5 CONNECT is supported; destinations must be allowlisted by the server."
+            "SOCKS5 CONNECT and UDP ASSOCIATE are supported; destinations must be allowlisted by the server."
         );
         return Ok(());
     }
