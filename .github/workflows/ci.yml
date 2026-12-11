@@ -64,6 +64,8 @@ jobs:
   dependency-audit:
     name: Dependency audit
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out source
         uses: actions/checkout@v5
@@ -71,8 +73,11 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Generate dependency lockfile
-        run: cargo generate-lockfile
+      - name: Generate dependency lockfile when missing
+        run: |
+          if [ ! -f Cargo.lock ]; then
+            cargo generate-lockfile
+          fi
 
       - name: Install cargo-audit
         uses: taiki-e/install-action@v2.90.11
@@ -89,6 +94,17 @@ jobs:
           name: abp-cargo-lockfile
           path: Cargo.lock
           retention-days: 2
+
+      - name: Commit newly generated lockfile
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if [ -f Cargo.lock ] && ! git ls-files --error-unmatch Cargo.lock >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add Cargo.lock
+            git commit -m "build: add Cargo.lock for reproducible builds [skip ci]"
+            git push origin HEAD:main
+          fi
 
   container-build:
     name: Docker image build
