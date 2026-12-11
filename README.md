@@ -1,3 +1,7 @@
+<div align="center">
+  <a href="https://github.com/Alibodama"><img src="https://raw.githubusercontent.com/Alibodama/Alibodama/main/assets/repository-banner.svg" alt="ALIBODAMA Open Source" width="100%" /></a>
+</div>
+
 # ABP Protocol
 
 **ALIBODAMA Protocol (ABP)** is an independent, open-source networking protocol project maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT proxy.
@@ -139,3 +143,13 @@ Do not use this alpha as a production VPN. See [SECURITY.md](SECURITY.md) and th
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+---
+
+<div align="center">
+  <a href="https://github.com/Alibodama"><img src="https://img.shields.io/badge/ALIBODAMA-Developer%20Portfolio-15243B?style=for-the-badge&logo=github&logoColor=white" alt="ALIBODAMA Developer Portfolio" /></a>
+  <br/><br/>
+  <a href="https://github.com/Alibodama">GitHub Profile</a> · <a href="https://www.youtube.com/@alibodama">YouTube</a> · <a href="https://t.me/alibodama">Telegram</a>
+  <br/>
+  <sub>Part of the ALIBODAMA GitHub workspace. Existing project credits, upstream notices, and license terms remain applicable.</sub>
+</div>
