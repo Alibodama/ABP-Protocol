@@ -92,14 +92,11 @@ pub async fn forward_socket(
     token: Arc<Zeroizing<String>>,
     remote_target: SocketAddr,
 ) -> Result<()> {
-    local.set_nodelay(true).context("enabling local TCP_NODELAY")?;
-    let mut tls = connect_authenticated(
-        server_address,
-        server_name_text,
-        config,
-        token.as_bytes(),
-    )
-    .await?;
+    local
+        .set_nodelay(true)
+        .context("enabling local TCP_NODELAY")?;
+    let mut tls =
+        connect_authenticated(server_address, server_name_text, config, token.as_bytes()).await?;
 
     let target_text = remote_target.to_string().into_bytes();
     send_limited(&mut tls, &Frame::new(MessageType::Open, 0, target_text)?).await?;

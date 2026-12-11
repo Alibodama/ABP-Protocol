@@ -17,10 +17,15 @@ fn option(args: &[String], name: &str) -> Result<String> {
 fn allowed_targets() -> Result<HashSet<SocketAddr>> {
     let raw = env::var("ABP_ALLOWED_TARGETS").unwrap_or_default();
     let mut targets = HashSet::new();
-    for item in raw.split(',').map(str::trim).filter(|item| !item.is_empty()) {
+    for item in raw
+        .split(',')
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+    {
         targets.insert(
-            item.parse::<SocketAddr>()
-                .with_context(|| format!("invalid literal IP:port in ABP_ALLOWED_TARGETS: {item}"))?,
+            item.parse::<SocketAddr>().with_context(|| {
+                format!("invalid literal IP:port in ABP_ALLOWED_TARGETS: {item}")
+            })?,
         );
     }
     Ok(targets)

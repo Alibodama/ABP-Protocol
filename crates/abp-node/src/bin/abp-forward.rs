@@ -1,11 +1,7 @@
 use abp_node::{client::forward_socket, tls, token_digest};
 use anyhow::{Context, Result};
 use std::{env, net::SocketAddr, sync::Arc, time::Duration};
-use tokio::{
-    net::TcpListener,
-    sync::Semaphore,
-    time::timeout,
-};
+use tokio::{net::TcpListener, sync::Semaphore, time::timeout};
 use zeroize::Zeroizing;
 
 const MAX_LOCAL_CONNECTIONS: usize = 128;
@@ -25,7 +21,9 @@ async fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
     if args.iter().any(|value| value == "--help" || value == "-h") {
         println!("Usage: abp-forward --local 127.0.0.1:18080 --addr 127.0.0.1:8443 --server-name vpn.example.com --ca ca.crt.pem --remote 203.0.113.5:443");
-        println!("Required environment: ABP_TOKEN. The remote IP:port must be in the server allowlist.");
+        println!(
+            "Required environment: ABP_TOKEN. The remote IP:port must be in the server allowlist."
+        );
         return Ok(());
     }
 
