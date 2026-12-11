@@ -152,6 +152,8 @@ async fn socks5_connects_through_abp_to_an_allowlisted_target() {
         socket.read_exact(&mut payload).await.unwrap();
         socket.write_all(&payload).await.unwrap();
         socket.shutdown().await.unwrap();
+        let mut peer_fin = [0u8; 1];
+        assert_eq!(socket.read(&mut peer_fin).await.unwrap(), 0);
     });
 
     let mut allowed = HashSet::new();
@@ -204,6 +206,8 @@ async fn forwards_tcp_data_only_to_an_explicitly_allowed_target() {
         socket.read_exact(&mut payload).await.unwrap();
         socket.write_all(&payload).await.unwrap();
         socket.shutdown().await.unwrap();
+        let mut peer_fin = [0u8; 1];
+        assert_eq!(socket.read(&mut peer_fin).await.unwrap(), 0);
     });
 
     let mut allowed = HashSet::new();
