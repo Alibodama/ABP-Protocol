@@ -10,5 +10,7 @@ All notable changes to ABP are recorded here.
 - Added a runnable TLS 1.3 TCP server, authenticated CLI client, fixed-target TCP forwarder, and local SOCKS5 CONNECT proxy.
 - Added bearer-token authentication, Data echo, Ping/Pong, Open/OpenOk, and Close messages.
 - Added server-side literal IP:port allowlisting for TCP forwarding.
-- Added local TLS/TCP end-to-end tests and cross-platform CI binary artifacts.
+- Added local TLS/TCP end-to-end tests, SOCKS5 parser/integration tests, and cross-platform CI binary artifacts.
+- Added bounded graceful server shutdown and stricter validation of authentication/open/close acknowledgements.
+- Fixed SOCKS5 domain-error handling to consume the full request before replying, including Windows TCP reset behavior.
 - No system-wide IP tunnel, TUN/TAP, graphical apps, or management plane is included.

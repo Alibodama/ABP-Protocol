@@ -1,53 +1,25 @@
-# پروتکل ABP
+# پروتکل شبکهٔ ALIBODAMA (ABP)
 
-**ALIBODAMA Protocol (ABP)** پروژهٔ متن‌باز برای توسعهٔ یک پروتکل شبکهٔ مستقل است. نسخهٔ فعلی آزمایشی است: 0.1.0-alpha.1.
+**ALIBODAMA Protocol (ABP)** یک پروژهٔ متن‌باز برای طراحی پروتکل ارتباطی اختصاصی است. نسخهٔ فعلی `0.1.0-alpha.1` و در مرحلهٔ آزمایشی است.
 
-## قابلیت‌های واقعی نسخهٔ فعلی
+## وضعیت فعلی
 
-- هستهٔ Rust برای فریم‌های ABP با هدر ۱۶ بایتی و اعتبارسنجی سخت‌گیرانه.
-- سرور TCP، کلاینت خط فرمان، فورواردکنندهٔ محلی TCP و پروکسی محلی SOCKS5.
-- انتقال رمزگذاری‌شده با TLS 1.3 و بررسی زنجیرهٔ گواهی و نام سرور.
-- احراز هویت با توکن تصادفی حداقل ۳۲ بایتی درون کانال TLS.
-- ارسال و دریافت فریم‌های Data، Ping/Pong، Open/OpenOk و Close.
-- انتقال TCP به مقصدهایی که مدیر سرور IP:Port آن‌ها را صریحاً مجاز کرده است.
-- SOCKS5 با پشتیبانی از CONNECT بدون رمز محلی؛ مقصدهای دامنه‌ای در سمت کلاینت resolve می‌شوند و IP نهایی همچنان باید در allowlist سرور باشد.
+در این نسخه یک مسیر ارتباطی واقعی در لایهٔ TCP پیاده‌سازی شده است:
+
+- سرور TCP با TLS 1.3 و اعتبارسنجی گواهی سرور.
+- کلاینت خط فرمان برای تست ارتباط و ارسال/دریافت داده.
+- فورواردکنندهٔ TCP برای هدایت یک پورت محلی به مقصد مجاز روی سرور.
+- پراکسی محلی SOCKS5 با پشتیبانی از CONNECT.
+- احراز هویت با توکن تصادفی حداقل ۳۲ بایتی که داخل کانال TLS ارسال می‌شود.
+- allowlist سمت سرور برای مقصدهای دقیق IP:Port.
 - محدودیت ۱۲۸ اتصال هم‌زمان و حداکثر ۱ مگابایت برای payload هر فریم.
-- تست ارتباط واقعی کلاینت و سرور و فوروارد TCP در CI.
+- تست‌های واحد و یکپارچه و ساخت خودکار برای Linux، Windows و macOS.
 
-## راه‌اندازی SOCKS5
+**این نسخه VPN سراسری نیست.** هنوز TUN/TAP، مسیریابی بسته‌های IP، UDP، اپلیکیشن Android، رابط گرافیکی Windows، کلاینت VPN سیستم‌عامل macOS یا پنل مدیریت کاربران وجود ندارد.
 
-ابتدا در سرور مقصدهای مجاز را تنظیم کنید:
+## پیش‌نیازها
 
-```bash
-export ABP_SERVER_TOKEN="$(openssl rand -hex 32)"
-export ABP_ALLOWED_TARGETS="203.0.113.25:443,198.51.100.10:80"
-cargo run --release -p abp-node --bin abp-server -- \
-  --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem
-```
-
-در دستگاه کلاینت همان توکن را قرار دهید:
-
-```bash
-export ABP_TOKEN="همان-توکن-تصادفی-سرور"
-cargo run --release -p abp-node --bin abp-socks -- \
-  --local 127.0.0.1:1080 --addr vpn.example.com:8443 \
-  --server-name vpn.example.com --ca trusted-ca.pem
-```
-
-در برنامهٔ موردنظر، پروکسی را روی SOCKS5 با آدرس 127.0.0.1 و پورت 1080 تنظیم کنید. فقط فرمان CONNECT پشتیبانی می‌شود؛ BIND و UDP ASSOCIATE پشتیبانی نمی‌شوند. SOCKS5 محلی رمز عبور ندارد، پس آن را فقط روی loopback اجرا کنید. DNS در دستگاه کلاینت resolve می‌شود و از تونل ABP عبور نمی‌کند. سرور IP:Port نهایی را با allowlist خود کنترل می‌کند.
-
-## محدودیت‌های مهم
-
-- این قابلیت پروکسی TCP است، نه VPN سراسری یا تونل IP.
-- هنوز TUN/TAP، مسیریابی بسته‌ها، DNS از داخل تونل و UDP وجود ندارد.
-- مدیریت کاربران، چرخش و لغو توکن و پنل مدیریت هنوز وجود ندارد.
-- برنامهٔ Android VPNService، رابط گرافیکی Windows، کلاینت TUN لینوکس و macOS هنوز پیاده‌سازی نشده‌اند؛ باینری خط فرمان Rust برای Windows و macOS ساخته می‌شود.
-- ماژول جداگانهٔ abp-crypto هنوز به انتقال TCP متصل نشده است.
-- پروژه ممیزی امنیتی مستقل نشده و برای ترافیک حساس یا استفادهٔ تولیدی مناسب نیست.
-
-## ساخت و تست
-
-با نصب Rust stable به همراه rustfmt و clippy:
+برای ساخت سورس به Rust stable به همراه `rustfmt` و `clippy` نیاز دارید. برای ساخت گواهی آزمایشی نیز OpenSSL لازم است.
 
 ```bash
 cargo fmt --all -- --check
@@ -56,4 +28,138 @@ cargo test --workspace
 cargo build --workspace --bins --release
 ```
 
-متن مجوز Apache-2.0 در فایل LICENSE قرار دارد.
+## ساخت گواهی آزمایشی
+
+برای تست محلی، یک CA آزمایشی و گواهی سرور با SAN بسازید:
+
+```bash
+openssl req -x509 -newkey rsa:3072 -nodes -keyout ca.key.pem \
+  -out ca.crt.pem -days 365 -subj "/CN=ABP Test Root CA" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign"
+
+openssl req -new -newkey rsa:2048 -nodes -keyout server.key.pem \
+  -out server.csr.pem -subj "/CN=localhost"
+
+cat > server.ext <<'EOF'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:localhost,IP:127.0.0.1
+EOF
+
+openssl x509 -req -in server.csr.pem -CA ca.crt.pem -CAkey ca.key.pem \
+  -CAcreateserial -out server.crt.pem -days 90 -sha256 -extfile server.ext
+```
+
+برای سرور واقعی از گواهی معتبر و قابل اعتماد برای کلاینت‌ها استفاده کنید. گواهی آزمایشی بالا فقط برای تست محلی است.
+
+## اجرای سرور و کلاینت Echo
+
+در سیستم سرور، توکن تصادفی بسازید و سرور را اجرا کنید:
+
+```bash
+export ABP_SERVER_TOKEN="$(openssl rand -hex 32)"
+cargo run --release -p abp-node --bin abp-server -- \
+  --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem
+```
+
+در سیستم کلاینت، همان توکن را تنظیم کنید:
+
+```bash
+export ABP_TOKEN="same-random-server-token"
+cargo run --release -p abp-node --bin abp-client -- \
+  --addr vpn.example.com:8443 --server-name vpn.example.com \
+  --ca trusted-ca.pem --message "hello from ABP"
+```
+
+در تست محلی می‌توانید به جای `vpn.example.com` از `127.0.0.1:8443` و نام سرور `localhost` استفاده کنید و فایل `ca.crt.pem` را به عنوان CA بدهید.
+
+## فوروارد TCP به یک مقصد مجاز
+
+مدیر سرور باید مقصدهای قابل دسترسی را به صورت IP:Port دقیق مشخص کند. سرور نام دامنه را به عنوان مقصد نمی‌پذیرد:
+
+```bash
+export ABP_SERVER_TOKEN="$(openssl rand -hex 32)"
+export ABP_ALLOWED_TARGETS="203.0.113.25:443,198.51.100.10:80"
+cargo run --release -p abp-node --bin abp-server -- \
+  --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem
+```
+
+در کلاینت:
+
+```bash
+export ABP_TOKEN="same-random-server-token"
+cargo run --release -p abp-node --bin abp-forward -- \
+  --local 127.0.0.1:18080 --addr vpn.example.com:8443 \
+  --server-name vpn.example.com --ca trusted-ca.pem \
+  --remote 203.0.113.25:443
+```
+
+اتصال به `127.0.0.1:18080` به مقصد تنظیم‌شده از طریق سرور ABP منتقل می‌شود. مقصد باید دقیقاً در `ABP_ALLOWED_TARGETS` وجود داشته باشد. آدرس‌های مستندات بالا نمونه هستند؛ آن‌ها را با مقصد واقعی و مجاز خود جایگزین کنید.
+
+## اجرای پراکسی SOCKS5
+
+در سرور، چند مقصد مجاز را با کاما جدا کنید:
+
+```bash
+export ABP_ALLOWED_TARGETS="203.0.113.25:443,198.51.100.10:80"
+```
+
+در کلاینت:
+
+```bash
+export ABP_TOKEN="same-random-server-token"
+cargo run --release -p abp-node --bin abp-socks -- \
+  --local 127.0.0.1:1080 --addr vpn.example.com:8443 \
+  --server-name vpn.example.com --ca trusted-ca.pem
+```
+
+در تنظیمات برنامهٔ موردنظر، پراکسی SOCKS5 را روی `127.0.0.1:1080` قرار دهید.
+
+**محدودیت‌های SOCKS5:** فقط CONNECT پشتیبانی می‌شود؛ BIND و UDP ASSOCIATE پیاده‌سازی نشده‌اند. SOCKS5 محلی احراز هویت با رمز عبور ندارد، بنابراین آن را فقط روی loopback اجرا کنید. نام دامنه در دستگاه کلاینت resolve می‌شود و درخواست DNS از داخل ABP عبور نمی‌کند. IP نهایی همچنان باید در allowlist سرور مجاز باشد.
+
+## اجرای باینری‌ها در Windows
+
+باینری‌های Windows خروجی خط فرمان هستند و رابط گرافیکی ندارند. در PowerShell ابتدا توکن را تنظیم کنید:
+
+```powershell
+$env:ABP_TOKEN = "same-random-server-token"
+.\abp-client.exe --addr 127.0.0.1:8443 --server-name localhost --ca ca.crt.pem --message "hello from Windows"
+```
+
+برای اجرای SOCKS5:
+
+```powershell
+$env:ABP_TOKEN = "same-random-server-token"
+.\abp-socks.exe --local 127.0.0.1:1080 --addr vpn.example.com:8443 --server-name vpn.example.com --ca trusted-ca.pem
+```
+
+## نصب سرور Linux با systemd
+
+نمونهٔ سرویس سخت‌سازی‌شده در پوشهٔ `systemd/` موجود است. راهنما را در [systemd/README.md](../../systemd/README.md) بخوانید. فایل محیطی باید شامل `ABP_LISTEN`، `ABP_CERT`، `ABP_KEY`، `ABP_SERVER_TOKEN` و در صورت نیاز `ABP_ALLOWED_TARGETS` باشد. فایل محیطی و کلید خصوصی باید فقط در اختیار حساب‌های مجاز باشند.
+
+## ساختار امنیتی
+
+- کانال دادهٔ فعلی بر TLS 1.3 کتابخانهٔ rustls متکی است.
+- کلاینت زنجیرهٔ گواهی و نام سرور را بررسی می‌کند؛ اعتبارسنجی TLS را غیرفعال نکنید.
+- توکن باید تصادفی و حداقل ۳۲ بایت باشد و نباید در کد، مخزن یا آرگومان خط فرمان قرار گیرد.
+- سرور فقط به مقصدهای دقیق IP:Port موجود در allowlist متصل می‌شود.
+- رمزنگاری ChaCha20-Poly1305 در crate جداگانهٔ `abp-crypto` آزمایشی است و به مسیر فعال TCP وصل نشده است.
+- پروژه هنوز ممیزی امنیتی مستقل نشده است.
+
+## موارد پیاده‌سازی‌نشده
+
+- VPN سراسری، TUN/TAP و مسیریابی بسته‌های IP.
+- UDP و QUIC.
+- حساب‌های چندکاربره، مدیریت و لغو توکن و API مدیریتی.
+- برنامهٔ Android مبتنی بر VPNService.
+- رابط گرافیکی Windows.
+- کلاینت Linux مبتنی بر TUN و افزونهٔ macOS Network Extension.
+- پنل مدیریت، آمار عملیاتی و کنترل سهمیهٔ کاربران.
+
+این موارد در نقشهٔ راه پروژه ثبت شده‌اند و تا زمان پیاده‌سازی و تست واقعی نباید قابلیت تکمیل‌شده تلقی شوند.
+
+## مجوز
+
+Apache License 2.0. فایل مجوز در ریشهٔ مخزن با نام `LICENSE` قرار دارد.

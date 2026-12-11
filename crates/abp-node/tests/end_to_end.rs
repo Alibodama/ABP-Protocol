@@ -234,3 +234,47 @@ async fn forwards_tcp_data_only_to_an_explicitly_allowed_target() {
     target_task.await.unwrap();
     server_task.await.unwrap().unwrap();
 }
+
+#[tokio::test]
+async fn client_rejects_a_mismatched_server_name() {
+    let (address, server_task, client_config) = start_server(HashSet::new()).await;
+
+    let result = client::exchange(
+        address,
+        "not-localhost.example",
+        client_config,
+        TOKEN,
+        b"must not be sent",
+    )
+    .await;
+    assert!(result.is_err());
+    assert!(server_task.await.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn client_rejects_an_untrusted_server_certificate() {
+    let (server_config, _) = test_tls_configs();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let acceptor = Arc::new(TlsAcceptor::from(server_config));
+    let token_hash = Arc::new(token_digest(TOKEN).unwrap());
+    let allowed_targets = Arc::new(HashSet::new());
+    let server_task = tokio::spawn(async move {
+        let (socket, _) = listener.accept().await.unwrap();
+        serve_connection(socket, acceptor, token_hash, allowed_targets).await
+    });
+
+    let untrusted_config = ClientConfig::builder_with_protocol_versions(&[&rustls::version::TLS13])
+        .with_root_certificates(RootCertStore::empty())
+        .with_no_client_auth();
+    let result = client::exchange(
+        address,
+        "localhost",
+        Arc::new(untrusted_config),
+        TOKEN,
+        b"must not be sent",
+    )
+    .await;
+    assert!(result.is_err());
+    assert!(server_task.await.unwrap().is_err());
+}
