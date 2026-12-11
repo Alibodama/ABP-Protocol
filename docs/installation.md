@@ -106,3 +106,15 @@ The server binary can be installed with `cargo install --path crates/abp-node --
 ## Important limitation
 
 This release provides allowlisted TCP forwarding and a local SOCKS5 CONNECT proxy, not a system-wide VPN. It does not create a TUN/TAP device, route IP packets, intercept device traffic, or proxy UDP.
+
+## Docker server
+
+Build the server image:
+
+```bash
+docker build -t alibodama/abp-server:0.1.0-alpha.1 .
+```
+
+Run with a private environment configuration and mounted certificate/key files. Keep `ABP_SERVER_TOKEN` out of the image and source tree. See the Docker section in the root README for an invocation template.
+
+The container image packages the server only. It does not provide a TUN device or system-wide VPN. Container-runtime hardening and resource limits remain the operator's responsibility.
