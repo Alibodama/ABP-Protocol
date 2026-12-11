@@ -252,7 +252,10 @@ async fn socks5_udp_associate_relays_allowlisted_datagrams_through_tls() {
     }
     request.extend_from_slice(&target_address.port().to_be_bytes());
     request.extend_from_slice(b"udp over ABP");
-    application_udp.send_to(&request, relay_address).await.unwrap();
+    application_udp
+        .send_to(&request, relay_address)
+        .await
+        .unwrap();
 
     let mut response = [0u8; 256];
     let (response_length, _) = timeout(
