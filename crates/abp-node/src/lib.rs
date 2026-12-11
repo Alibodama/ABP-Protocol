@@ -28,9 +28,28 @@ pub fn token_digest(token: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
     Ok(output)
 }
 
+/// Rejects non-loopback listener addresses for local proxies that do not
+/// implement their own client authentication. This prevents an accidental
+/// open proxy on a LAN or public interface.
+pub fn ensure_loopback_listener(address: std::net::SocketAddr, label: &str) -> Result<()> {
+    if !address.ip().is_loopback() {
+        bail!("{label} must bind to a loopback address because local authentication is not implemented");
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_proxy_listeners_must_be_loopback() {
+        assert!(ensure_loopback_listener("127.0.0.1:1080".parse().unwrap(), "proxy").is_ok());
+        assert!(ensure_loopback_listener("[::1]:1080".parse().unwrap(), "proxy").is_ok());
+        assert!(ensure_loopback_listener("0.0.0.0:1080".parse().unwrap(), "proxy").is_err());
+        assert!(ensure_loopback_listener("192.0.2.10:1080".parse().unwrap(), "proxy").is_err());
+        assert!(ensure_loopback_listener("[::]:1080".parse().unwrap(), "proxy").is_err());
+    }
 
     #[test]
     fn token_requires_at_least_256_bits() {
