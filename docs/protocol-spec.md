@@ -61,7 +61,7 @@ The server allows up to 128 concurrent connections, applies a 10-second TLS hand
 
 ## 6. SOCKS5 client profile
 
-The optional local SOCKS5 listener supports the no-authentication method and the CONNECT command only. BIND and UDP ASSOCIATE are rejected. It accepts IPv4, IPv6, and domain-name address types. Domain names are resolved on the client machine; a selected literal IP:port is then sent in the ABP Open frame. The server allowlist remains authoritative. The SOCKS5 listener itself has no password authentication and should bind to loopback.
+The optional local SOCKS5 listener supports the no-authentication method and the CONNECT command only. BIND and UDP ASSOCIATE are rejected. It accepts IPv4, IPv6, and domain-name address types. Domain names are resolved on the client machine; a selected literal IP:port is then sent in the ABP Open frame. The server allowlist remains authoritative. The local SOCKS5 and fixed-target forwarder listeners have no password authentication and reject non-loopback bind addresses; they are restricted to loopback.
 
 ## 7. Echo mode
 
