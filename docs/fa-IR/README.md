@@ -117,7 +117,7 @@ cargo run --release -p abp-node --bin abp-socks -- \
 
 در تنظیمات برنامهٔ موردنظر، پراکسی SOCKS5 را روی `127.0.0.1:1080` قرار دهید.
 
-**محدودیت‌های SOCKS5:** فقط CONNECT پشتیبانی می‌شود؛ BIND و UDP ASSOCIATE پیاده‌سازی نشده‌اند. SOCKS5 محلی احراز هویت با رمز عبور ندارد، بنابراین آن را فقط روی loopback اجرا کنید. نام دامنه در دستگاه کلاینت resolve می‌شود و درخواست DNS از داخل ABP عبور نمی‌کند. IP نهایی همچنان باید در allowlist سرور مجاز باشد.
+**محدودیت‌های SOCKS5:** فقط CONNECT پشتیبانی می‌شود؛ BIND و UDP ASSOCIATE پیاده‌سازی نشده‌اند. SOCKS5 و TCP forward محلی احراز هویت جداگانه ندارند؛ برنامه‌ها به‌صورت فنی bind روی آدرس غیر loopback را رد می‌کنند و فقط `127.0.0.1` یا `::1` مجاز است. نام دامنه در دستگاه کلاینت resolve می‌شود و درخواست DNS از داخل ABP عبور نمی‌کند. IP نهایی همچنان باید در allowlist سرور مجاز باشد.
 
 ## اجرای باینری‌ها در Windows
 
@@ -134,6 +134,18 @@ $env:ABP_TOKEN = "same-random-server-token"
 $env:ABP_TOKEN = "same-random-server-token"
 .\abp-socks.exe --local 127.0.0.1:1080 --addr vpn.example.com:8443 --server-name vpn.example.com --ca trusted-ca.pem
 ```
+
+## اجرای سرور با Docker
+
+در ریشهٔ مخزن ایمیج سرور را بسازید:
+
+```bash
+docker build -t alibodama/abp-server:0.1.0-alpha.1 .
+```
+
+گواهی، کلید خصوصی و توکن را هنگام اجرا و از طریق volume و متغیر محیطی امن تزریق کنید؛ Secret را داخل image قرار ندهید. نمونهٔ کامل اجرای Docker در README انگلیسی ریشهٔ مخزن آمده است.
+
+این image فقط سرور TCP را بسته‌بندی می‌کند و VPN سراسری یا کلاینت Android/Windows ایجاد نمی‌کند.
 
 ## نصب سرور Linux با systemd
 
