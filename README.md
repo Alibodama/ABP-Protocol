@@ -26,7 +26,7 @@
 - Bounded connection count, bounded TLS handshake time, frame timeouts, and graceful Ctrl+C listener shutdown.
 - Automated formatting, Clippy, unit, integration, dependency-audit, and release-build checks on Linux, Windows, and macOS.
 
-The forwarder and SOCKS5 client provide TCP connections, not a system-wide VPN. They do not create TUN/TAP interfaces, intercept device traffic, route IP packets, or proxy arbitrary UDP. Neither local listener has client authentication; the binaries now reject non-loopback bind addresses. Keep them on 127.0.0.1 or [::1].
+The fixed-target forwarder provides TCP forwarding. SOCKS5 supports TCP CONNECT and UDP ASSOCIATE (UDP datagrams are carried inside TLS/TCP), but neither is a system-wide VPN. They do not create TUN/TAP interfaces, intercept device traffic, route IP packets, or provide a raw IP/UDP tunnel. Neither local listener has client authentication; the binaries now reject non-loopback bind addresses. Keep them on 127.0.0.1 or [::1].
 
 ## Workspace
 
