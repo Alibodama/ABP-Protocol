@@ -31,3 +31,7 @@ The abp-crypto crate provides a ChaCha20-Poly1305 ordered-record primitive with 
 Use a 256-bit or stronger random token. Never pass it as a process command-line argument or commit it to source control. Protect the token and server private key with OS permissions or a secret manager. Use a publicly trusted certificate for real deployments. Restrict firewall access and run the server unprivileged. Allowlist only the destination IP:port pairs that clients are permitted to reach.
 
 ABP is experimental and must not be advertised as independently audited or production-ready.
+
+## Local listener boundary
+
+The fixed-target forwarder and SOCKS5 client do not implement a separate local user/password handshake. Their listener addresses are therefore restricted in code to loopback IPs (127.0.0.1 and ::1); attempts to bind a LAN or public address are rejected. Do not patch out this guard without adding and testing a local authentication mechanism.
