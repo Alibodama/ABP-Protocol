@@ -177,14 +177,7 @@ pub async fn socks5_forward_socket(
             relay_stream(local, tls).await
         }
         Socks5Command::UdpAssociate => {
-            socks5_udp_associate(
-                local,
-                server_address,
-                server_name_text,
-                config,
-                token,
-            )
-            .await
+            socks5_udp_associate(local, server_address, server_name_text, config, token).await
         }
     }
 }
@@ -275,17 +268,18 @@ async fn read_socks5_request(local: &mut TcpStream) -> Result<Socks5Command> {
     if let Ok(address) = host.parse::<IpAddr>() {
         return Ok(Socks5Command::Connect(SocketAddr::new(address, port)));
     }
-    let mut addresses = match timeout(SOCKS_HANDSHAKE_TIMEOUT, lookup_host((host.as_str(), port))).await {
-        Ok(Ok(addresses)) => addresses,
-        Ok(Err(error)) => {
-            send_socks5_reply(local, 0x04).await?;
-            return Err(error).context("resolving SOCKS5 destination");
-        }
-        Err(_) => {
-            send_socks5_reply(local, 0x04).await?;
-            bail!("resolving SOCKS5 destination timed out");
-        }
-    };
+    let mut addresses =
+        match timeout(SOCKS_HANDSHAKE_TIMEOUT, lookup_host((host.as_str(), port))).await {
+            Ok(Ok(addresses)) => addresses,
+            Ok(Err(error)) => {
+                send_socks5_reply(local, 0x04).await?;
+                return Err(error).context("resolving SOCKS5 destination");
+            }
+            Err(_) => {
+                send_socks5_reply(local, 0x04).await?;
+                bail!("resolving SOCKS5 destination timed out");
+            }
+        };
     match addresses.next() {
         Some(address) => Ok(Socks5Command::Connect(address)),
         None => {
@@ -316,7 +310,8 @@ async fn socks5_udp_associate(
         .await
         .context("binding local SOCKS5 UDP relay")?;
 
-    let mut tls = connect_authenticated(server_address, server_name_text, config, token.as_bytes()).await?;
+    let mut tls =
+        connect_authenticated(server_address, server_name_text, config, token.as_bytes()).await?;
     send_limited(
         &mut tls,
         &Frame::new(MessageType::Open, 0, b"UDP/1".to_vec())?,
