@@ -14,3 +14,11 @@ All notable changes to ABP are recorded here.
 - Added bounded graceful server shutdown and stricter validation of authentication/open/close acknowledgements.
 - Fixed SOCKS5 domain-error handling to consume the full request before replying, including Windows TCP reset behavior.
 - No system-wide IP tunnel, TUN/TAP, graphical apps, or management plane is included.
+
+## Unreleased
+
+- Added a real TLS 1.3 TCP node with token authentication, echo client, allowlisted TCP forwarding, and SOCKS5 CONNECT client.
+- Added server deployment template and container packaging.
+- Enforced loopback-only binds for unauthenticated local proxy listeners.
+- Preserved independent TCP half-close behavior in the framed relay and added end-to-end coverage.
+- Added tag-triggered multi-platform pre-release packaging and SHA-256 checksums.
