@@ -58,6 +58,18 @@ pub fn ensure_loopback_listener(address: std::net::SocketAddr, label: &str) -> R
 mod tests {
     use super::*;
 
+    #[tokio::test]
+    async fn resolves_server_dns_names_and_ip_literals() {
+        let literal = resolve_socket_addr("127.0.0.1:8443").await.unwrap();
+        assert_eq!(literal, "127.0.0.1:8443".parse().unwrap());
+
+        let hostname = resolve_socket_addr("localhost:8443").await.unwrap();
+        assert!(hostname.ip().is_loopback());
+        assert_eq!(hostname.port(), 8443);
+
+        assert!(resolve_socket_addr("not-a-valid-endpoint").await.is_err());
+    }
+
     #[test]
     fn local_proxy_listeners_must_be_loopback() {
         assert!(ensure_loopback_listener("127.0.0.1:1080".parse().unwrap(), "proxy").is_ok());
