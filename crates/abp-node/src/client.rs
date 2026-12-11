@@ -303,8 +303,12 @@ async fn relay_stream(local: TcpStream, tls: TlsStream<TcpStream>) -> Result<()>
     let (mut tls_reader, mut tls_writer) = tokio::io::split(tls);
     let mut buffer = [0u8; RELAY_CHUNK_SIZE];
     let mut local_closed = false;
+    let mut remote_closed = false;
 
     loop {
+        if local_closed && remote_closed {
+            break;
+        }
         tokio::select! {
             local_result = timeout(STREAM_TIMEOUT, local_reader.read(&mut buffer)), if !local_closed => {
                 let count = local_result.context("local TCP read timed out")??;
@@ -322,7 +326,7 @@ async fn relay_stream(local: TcpStream, tls: TlsStream<TcpStream>) -> Result<()>
                     ).await?;
                 }
             }
-            frame_result = timeout(STREAM_TIMEOUT, read_frame(&mut tls_reader)) => {
+            frame_result = timeout(STREAM_TIMEOUT, read_frame(&mut tls_reader)), if !remote_closed => {
                 let frame = frame_result.context("waiting for remote TCP data timed out")??;
                 if frame.header.stream_id != 0 {
                     bail!("non-zero stream ID in forwarded connection");
@@ -341,7 +345,7 @@ async fn relay_stream(local: TcpStream, tls: TlsStream<TcpStream>) -> Result<()>
                     }
                     MessageType::Close => {
                         local_writer.shutdown().await.context("closing local TCP write half")?;
-                        break;
+                        remote_closed = true;
                     }
                     MessageType::Error => bail!("ABP server terminated the forwarded connection"),
                     _ => bail!("unexpected ABP message in forwarded connection"),
