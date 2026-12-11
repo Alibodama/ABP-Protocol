@@ -9,7 +9,7 @@
 
 # ABP Protocol
 
-**ALIBODAMA Protocol (ABP)** is an independent, open-source networking protocol project maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT proxy.
+**ALIBODAMA Protocol (ABP)** is an independent, open-source networking protocol project maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
 
 [فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Installation](docs/installation.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
 
@@ -17,14 +17,15 @@
 
 - Rust workspace with framing, crypto-foundation, and TCP-node crates.
 - Strict 16-byte ABP frame header, message-type validation, reserved-bit validation, exact-length validation, and a hard 1 MiB payload ceiling.
-- TLS 1.3 TCP server, command-line echo client, fixed-target local TCP forwarder, and local SOCKS5 CONNECT proxy.
+- TLS 1.3 TCP server, command-line echo client, fixed-target local TCP forwarder, and local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
 - TLS 1.3 only, with normal certificate-chain and server-name verification by the client. Server endpoints in `--addr` accept either an IP literal or a DNS hostname with a port; DNS resolution is time-bounded.
 - Application-level bearer-token authentication inside the encrypted TLS session. Tokens must contain at least 32 bytes; the server keeps a SHA-256 digest and compares it in constant time.
 - Data echo, Ping/Pong, Open/OpenOk, and Close frames.
 - TCP byte-stream forwarding to literal IP:port destinations explicitly allowlisted by the server administrator.
 - SOCKS5 no-authentication CONNECT and UDP ASSOCIATE support. UDP datagrams (including domain-name destinations) are carried inside the authenticated TLS stream; the server resolves domain names and enforces its exact IP:port allowlist.
 - Bounded connection count, bounded TLS handshake time, frame timeouts, and graceful Ctrl+C listener shutdown.
-- Automated formatting, Clippy, unit, integration, dependency-audit, and release-build checks on Linux, Windows, and macOS.
+- Automated formatting, Clippy, unit tests, protocol integration tests, and process-level tests that launch all four CLI binaries and verify real TCP and UDP traffic on Linux, Windows, and macOS.
+- Cross-platform dependency audit, minimum-Rust-version check, release builds, CLI startup smoke tests, and Docker image smoke test.
 
 The fixed-target forwarder provides TCP forwarding. SOCKS5 supports TCP CONNECT and UDP ASSOCIATE (UDP datagrams are carried inside TLS/TCP), but neither is a system-wide VPN. They do not create TUN/TAP interfaces, intercept device traffic, route IP packets, or provide a raw IP/UDP tunnel. Neither local listener has client authentication; the binaries now reject non-loopback bind addresses. Keep them on 127.0.0.1 or [::1].
 
@@ -32,7 +33,7 @@ The fixed-target forwarder provides TCP forwarding. SOCKS5 supports TCP CONNECT 
 
 - `abp-wire`: protocol frame codec and validation.
 - `abp-crypto`: experimental ordered ChaCha20-Poly1305 record primitive. It is not currently wired into the TCP node; TLS 1.3 protects the working transport.
-- `abp-node`: TLS 1.3 TCP server, echo client, fixed-target forwarder, SOCKS5 CONNECT proxy, authentication, and integration tests.
+- `abp-node`: TLS 1.3 TCP server, echo client, fixed-target forwarder, SOCKS5 CONNECT/UDP ASSOCIATE proxy, authentication, and process-level integration tests for the shipped binaries.
 
 ## Build
 
