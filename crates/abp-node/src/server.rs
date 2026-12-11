@@ -10,6 +10,7 @@ use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
     sync::Semaphore,
+    task::JoinSet,
     time::timeout,
 };
 use tokio_rustls::{rustls::ServerConfig, server::TlsAcceptor};
@@ -20,6 +21,7 @@ const TLS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(300);
 const TARGET_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const RELAY_CHUNK_SIZE: usize = 16 * 1024;
+const SHUTDOWN_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub async fn run(
     listener: TcpListener,
@@ -31,6 +33,7 @@ pub async fn run(
     let token_hash = Arc::new(expected_token_hash);
     let allowed_targets = Arc::new(allowed_targets);
     let permits = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+    let mut connection_tasks = JoinSet::new();
     let shutdown = tokio::signal::ctrl_c();
     tokio::pin!(shutdown);
 
@@ -40,6 +43,11 @@ pub async fn run(
                 signal.context("waiting for shutdown signal")?;
                 eprintln!("shutdown requested; stopping listener");
                 break;
+            }
+            Some(joined) = connection_tasks.join_next(), if !connection_tasks.is_empty() => {
+                if let Err(error) = joined {
+                    eprintln!("ABP connection task failed: {error}");
+                }
             }
             accepted = listener.accept() => {
                 let (socket, peer) = accepted.context("accepting TCP connection")?;
@@ -54,7 +62,7 @@ pub async fn run(
                 let acceptor = acceptor.clone();
                 let token_hash = token_hash.clone();
                 let allowed_targets = allowed_targets.clone();
-                tokio::spawn(async move {
+                connection_tasks.spawn(async move {
                     if let Err(error) =
                         serve_connection(socket, acceptor, token_hash, allowed_targets).await
                     {
@@ -63,6 +71,21 @@ pub async fn run(
                     drop(permit);
                 });
             }
+        }
+    }
+
+    if !connection_tasks.is_empty() {
+        let drain = async {
+            while let Some(joined) = connection_tasks.join_next().await {
+                if let Err(error) = joined {
+                    eprintln!("ABP connection task failed during shutdown: {error}");
+                }
+            }
+        };
+        if timeout(SHUTDOWN_DRAIN_TIMEOUT, drain).await.is_err() {
+            eprintln!("graceful shutdown deadline reached; aborting remaining ABP sessions");
+            connection_tasks.abort_all();
+            while connection_tasks.join_next().await.is_some() {}
         }
     }
     Ok(())
@@ -83,6 +106,7 @@ pub async fn serve_connection(
         .await
         .context("waiting for ABP authentication timed out")??;
     if auth.header.message_type != MessageType::Auth || auth.header.stream_id != 0 {
+        auth.payload.zeroize();
         bail!("expected ABP authentication frame");
     }
     if auth.payload.len() < MIN_TOKEN_LEN || auth.payload.len() > MAX_TOKEN_LEN {
