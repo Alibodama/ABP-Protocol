@@ -29,7 +29,7 @@ Replace the example tag with a published release tag. The repository does not ye
 
 ## Install from source
 
-To compile and install all CLI binaries into Cargo's user bin directory:
+To compile and install all CLI binaries into Cargo's user bin directory. Check the installed version with `abp-server --version` (the other three binaries expose the same flag):
 
 ```bash
 cargo install --locked --path crates/abp-node --bins
