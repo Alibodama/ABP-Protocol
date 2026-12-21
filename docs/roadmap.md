@@ -17,7 +17,8 @@
 
 ## Alpha 0.2 — identity and control plane ([Issue #16](../../issues/16))
 
-- [ ] Per-user credentials, rotation, revocation, and authentication policy.
+- [x] Bounded set of 1–256 active bearer credentials with restart-based rotation/revocation (shared destination policy only).
+- [ ] Per-user identities, per-token authorization policy, live revocation, and authentication management API.
 - [ ] Management API with least-privilege access.
 - [ ] Server metrics, audit-safe operational logs, and per-client quotas.
 - [ ] Server config file and hardened service installation.
