@@ -32,21 +32,27 @@ jobs:
           fi
 
   build:
-    name: Test, build, and upload ${{ matrix.asset }}
+    name: Test, build, attest, and upload ${{ matrix.asset }}
     needs: prepare-release
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
+      attestations: write
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             asset: linux-x86_64
+          - os: ubuntu-24.04-arm
+            asset: linux-aarch64
           - os: windows-latest
             asset: windows-x86_64
           - os: macos-latest
-            asset: macos-native
+            asset: macos-arm64
+          - os: macos-26-intel
+            asset: macos-x86_64
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -101,6 +107,12 @@ jobs:
           )
           PY
 
+      - name: Attest release package provenance (public repositories)
+        if: github.event.repository.private == false
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: abp-${{ matrix.asset }}.tar.gz
+
       - name: Upload platform package to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -117,6 +129,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      attestations: write
+      id-token: write
     steps:
       - name: Download release packages
         env:
@@ -133,6 +147,12 @@ jobs:
           sha256sum abp-*.tar.gz | sort -k 2 > SHA256SUMS
           cd ..
           mv release-assets/SHA256SUMS SHA256SUMS
+
+      - name: Attest checksum manifest provenance (public repositories)
+        if: github.event.repository.private == false
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: SHA256SUMS
 
       - name: Upload manifest and publish release
         env:
