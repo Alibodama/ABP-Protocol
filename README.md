@@ -15,7 +15,7 @@
 
 **ALIBODAMA Protocol (ABP)** is an experimental, independently designed application-layer networking protocol project licensed under Apache-2.0 and maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
 
-[فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Installation](docs/installation.md) · [Operations](docs/operations.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
+[فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Installation](docs/installation.md) · [Operations](docs/operations.md) · [Testing](docs/testing.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
 
 ## What works now
 
