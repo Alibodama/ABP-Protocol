@@ -16,7 +16,7 @@ All notable changes to ABP are recorded here.
 - Added SOCKS5 UDP ASSOCIATE over the authenticated TLS 1.3/TCP connection, with per-datagram server-side IP:port allowlisting and server-side domain resolution.
 - Added strict SOCKS5 UDP datagram parsing/encoding, FRAG rejection, packet-size validation, and end-to-end UDP echo coverage across the CI platform matrix.
 - Removed the archived `rustls-pemfile` crate and migrated PEM certificate/private-key parsing to `rustls-pki-types`.
-- Added a real TLS 1.3 TCP node with token authentication, echo client, allowlisted TCP forwarding, and SOCKS5 CONNECT client.
+- Added `--version` and `-V` output to all four shipped CLI binaries.
 - Added server deployment template and container packaging.
 - Committed the generated Cargo.lock and declared Rust 1.88 as the MSRV required by the resolved dependency set.
 - Enforced loopback-only binds for unauthenticated local proxy listeners.
