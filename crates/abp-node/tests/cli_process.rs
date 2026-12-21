@@ -304,7 +304,6 @@ async fn shipped_cli_programs_run_real_echo_tcp_forward_and_socks5_tcp_udp_flows
     drop(server);
 }
 
-
 #[test]
 fn all_cli_binaries_report_the_package_version_without_runtime_configuration() {
     let binaries = [
@@ -330,7 +329,11 @@ fn all_cli_binaries_report_the_package_version_without_runtime_configuration() {
                 .trim()
                 .to_owned();
             let expected = format!("{binary_name} {}", env!("CARGO_PKG_VERSION"));
-            assert_eq!(actual, expected, "unexpected output from {binary_name} {flag}");
+            assert_eq!(
+                actual,
+                expected,
+                "unexpected output from {binary_name} {flag}"
+            );
         }
     }
 }
