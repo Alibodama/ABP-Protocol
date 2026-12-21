@@ -21,9 +21,12 @@ example `v0.1.0-alpha.2`. Do not reuse or move a published tag.
 ## Automated release
 
 Pushing a `v*` tag starts the release workflow. It creates a draft release,
-then independently formats, lints, tests, and builds the workspace on each
-supported runner. Each runner uploads its own archive and SHA-256 sidecar
-directly to the draft GitHub Release. This avoids consuming GitHub Actions
+then independently formats, lints, tests, and builds the workspace on five
+native targets: Linux x86-64, Linux ARM64, Windows x86-64, macOS Apple Silicon,
+and macOS Intel. Each runner creates its own archive and SHA-256 sidecar.
+Public repositories also receive GitHub artifact-provenance attestations for
+each package and the consolidated checksum manifest. Each runner uploads its
+archive and sidecar directly to the draft GitHub Release. This avoids consuming GitHub Actions
 artifact storage for release binaries.
 
 The final job downloads the platform archives, creates `SHA256SUMS`, uploads
@@ -52,8 +55,8 @@ hexadecimal digest with the published `.sha256` file.
 
 - Linux, Windows, and macOS builds are tested by the workflow before packaging.
 - Checksums detect accidental corruption; they do not prove who built a file.
-- Build provenance, reproducible bit-for-bit builds, signed binaries, and
-  independent security certification are not claimed by this workflow.
+- Public Release packages and the checksum manifest receive verifiable GitHub build-provenance attestations. Private repositories on GitHub Free skip attestations because GitHub artifact attestations are not available for those private repositories.
+- Reproducible bit-for-bit builds, signed native executables, and independent security certification are not claimed by this workflow.
 - The current product remains an alpha TCP relay and SOCKS5 proxy, not a
   system-wide VPN. Do not publish a stable 1.0 release until every gate in
   [the roadmap](roadmap.md) has verifiable evidence.
