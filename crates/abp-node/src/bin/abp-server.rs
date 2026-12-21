@@ -42,7 +42,7 @@ async fn main() -> Result<()> {
         println!(
             "Usage: abp-server --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem"
         );
-        println!("Required environment: ABP_SERVER_TOKEN (at least 32 random bytes).");
+        println!("Required environment: ABP_SERVER_TOKEN or comma-separated ABP_SERVER_TOKENS (each at least 32 random bytes).");
         println!("Optional environment: ABP_ALLOWED_TARGETS=203.0.113.5:443,198.51.100.10:80");
         return Ok(());
     }
@@ -52,11 +52,24 @@ async fn main() -> Result<()> {
         .context("invalid listen address")?;
     let cert = option(&args, "--cert")?;
     let key = option(&args, "--key")?;
-    let token = Zeroizing::new(
-        env::var("ABP_SERVER_TOKEN")
-            .context("ABP_SERVER_TOKEN environment variable is required")?,
-    );
-    let token_hash = token_digest(token.as_bytes())?;
+    let raw_tokens = env::var("ABP_SERVER_TOKENS")
+        .or_else(|_| env::var("ABP_SERVER_TOKEN"))
+        .context("ABP_SERVER_TOKEN or ABP_SERVER_TOKENS environment variable is required")?;
+    let raw_tokens = Zeroizing::new(raw_tokens);
+    let tokens: Vec<Zeroizing<String>> = raw_tokens
+        .split(',')
+        .map(|value| Zeroizing::new(value.trim().to_owned()))
+        .collect();
+    if tokens.is_empty()
+        || tokens.len() > 256
+        || tokens.iter().any(|token| token.is_empty())
+    {
+        anyhow::bail!("configure between 1 and 256 non-empty comma-separated tokens");
+    }
+    let token_hashes = tokens
+        .iter()
+        .map(|token| token_digest(token.as_bytes()))
+        .collect::<Result<Vec<_>>>()?;
     let targets = allowed_targets()?;
 
     let tls_config = tls::load_server_config(cert, key)?;
@@ -66,8 +79,9 @@ async fn main() -> Result<()> {
     let actual = listener.local_addr()?;
     println!("ABP/1 TLS 1.3 server listening on {actual}");
     println!("Maximum concurrent connections: 128; per-frame limit: 1 MiB");
+    println!("Active bearer credentials: {}", token_hashes.len());
     println!("Authorized TCP forwarding targets: {}", targets.len());
 
-    server::run(listener, tls_config, token_hash, targets).await?;
+    server::run_with_tokens(listener, tls_config, token_hashes, targets).await?;
     Ok(())
 }
