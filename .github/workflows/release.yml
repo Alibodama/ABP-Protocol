@@ -38,6 +38,7 @@ jobs:
     permissions:
       contents: write
       attestations: write
+      artifact-metadata: write
       id-token: write
     strategy:
       fail-fast: false
@@ -114,7 +115,7 @@ jobs:
 
       - name: Attest release package provenance (public repositories)
         if: github.event.repository.private == false
-        uses: actions/attest-build-provenance@v4.2.2
+        uses: actions/attest@v4.2.2
         with:
           subject-path: abp-${{ matrix.asset }}.tar.gz
 
@@ -155,7 +156,7 @@ jobs:
 
       - name: Attest checksum manifest provenance (public repositories)
         if: github.event.repository.private == false
-        uses: actions/attest-build-provenance@v4.2.2
+        uses: actions/attest@v4.2.2
         with:
           subject-path: SHA256SUMS
 
