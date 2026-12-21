@@ -15,19 +15,19 @@
 - [x] CI formatting, Clippy, unit/integration/process tests, dependency audit, MSRV, Docker smoke test, and release binaries on Linux, Windows, and macOS.
 - [ ] Independent protocol and security review.
 
-## Alpha 0.2 — identity and control plane
+## Alpha 0.2 — identity and control plane ([Issue #16](../../issues/16))
 
 - [ ] Per-user credentials, rotation, revocation, and authentication policy.
 - [ ] Management API with least-privilege access.
 - [ ] Server metrics, audit-safe operational logs, and per-client quotas.
 - [ ] Server config file and hardened service installation.
 
-## Alpha 0.3 — system-wide data plane
+## Alpha 0.3 — system-wide data plane ([Linux TUN issue #17](../../issues/17))
 
 - [ ] Define cross-platform routing and address semantics.
 - [ ] Linux TUN client with integration tests.
-- [ ] Windows client using supported tunnel APIs and signed driver/package decisions.
-- [ ] Android VPNService client.
+- [ ] Windows client using supported tunnel APIs and signed driver/package decisions ([Issue #19](../../issues/19)).
+- [ ] Android VPNService client ([Issue #18](../../issues/18)).
 - [ ] macOS Network Extension client subject to signing and entitlements.
 - [ ] DNS handling and explicit UDP forwarding policy.
 
@@ -39,6 +39,6 @@
 - [ ] Automated platform builds and usability/security tests.
 - [ ] Manager API/UI with least-privilege authentication.
 
-## 1.0 release gates
+## 1.0 release gates ([security review and conformance issue #20](../../issues/20))
 
 No stable release until system-wide networking, per-user credential lifecycle, resource controls, supported platform clients, installation steps, protocol conformance suite, fuzzing, and independent security assessment are complete. Publish performance claims only with reproducible measurements.
