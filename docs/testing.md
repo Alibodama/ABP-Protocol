@@ -28,6 +28,7 @@ The CI workflow runs the following gates. CodeQL, Dependency Review, and OpenSSF
 | MSRV | Rust 1.88 workspace check |
 | Dependency audit | Locked dependency vulnerability audit |
 | Container | Docker image build and server entry-point smoke test |
+| Installer syntax | Bash syntax on all OS runners; PowerShell parser check on Windows |
 | CodeQL (public repositories) | Rust static security analysis using CodeQL's no-build mode |
 | Dependency Review (public repositories) | Review newly introduced PR dependencies for known vulnerabilities |
 | OpenSSF Scorecard (public repositories) | Automated supply-chain and repository security posture checks |
