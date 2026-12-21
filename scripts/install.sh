@@ -78,7 +78,9 @@ else
   exit 1
 fi
 
-if [[ "${ACTUAL,,}" != "${EXPECTED,,}" ]]; then
+ACTUAL_NORMALIZED="$(printf '%s' "$ACTUAL" | tr '[:upper:]' '[:lower:]')"
+EXPECTED_NORMALIZED="$(printf '%s' "$EXPECTED" | tr '[:upper:]' '[:lower:]')"
+if [[ "$ACTUAL_NORMALIZED" != "$EXPECTED_NORMALIZED" ]]; then
   echo "SHA-256 verification failed; refusing to install" >&2
   exit 1
 fi
