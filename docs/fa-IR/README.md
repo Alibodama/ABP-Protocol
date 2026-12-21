@@ -60,7 +60,7 @@ openssl x509 -req -in server.csr.pem -CA ca.crt.pem -CAkey ca.key.pem \
 در سیستم سرور، توکن تصادفی بسازید و سرور را اجرا کنید:
 
 ```bash
-export ABP_SERVER_TOKEN="$(openssl rand -hex 32)"
+export ABP_SERVER_TOKENS="$(openssl rand -hex 32),$(openssl rand -hex 32)"
 cargo run --release -p abp-node --bin abp-server -- \
   --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem
 ```
