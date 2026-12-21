@@ -5,6 +5,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $repository = "Alibodama/ABP-Protocol"
 $asset = "abp-windows-x86_64.tar.gz"
 $checksumAsset = "$asset.sha256"
@@ -69,7 +70,9 @@ try {
 
     Write-Host "ABP binaries installed to $InstallDir"
     foreach ($binary in $binaries) {
-        & (Join-Path $InstallDir $binary) --version
+        & (Join-Path $InstallDir $binary) --help | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Installed binary failed its startup check: $binary" }
+        Write-Host "  $binary: OK"
     }
 }
 finally {
