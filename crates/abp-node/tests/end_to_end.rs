@@ -526,3 +526,42 @@ async fn socks5_udp_associate_never_sends_to_unallowlisted_targets() {
     drop(control);
     drop(application_udp);
 }
+
+
+#[tokio::test]
+async fn server_accepts_a_second_active_credential() {
+    const SECOND_TOKEN: &[u8] = b"ABP-secondary-token-also-longer-than-32-bytes";
+
+    let (server_config, client_config) = test_tls_configs();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let acceptor = Arc::new(TlsAcceptor::from(server_config));
+    let token_hashes = Arc::new(vec![
+        token_digest(TOKEN).unwrap(),
+        token_digest(SECOND_TOKEN).unwrap(),
+    ]);
+    let allowed_targets = Arc::new(HashSet::new());
+
+    let server_task = tokio::spawn(async move {
+        let (socket, _) = listener.accept().await.unwrap();
+        abp_node::server::serve_connection_with_tokens(
+            socket,
+            acceptor,
+            token_hashes,
+            allowed_targets,
+        )
+        .await
+    });
+
+    let response = client::exchange(
+        address,
+        "localhost",
+        client_config,
+        SECOND_TOKEN,
+        b"authenticated with the secondary credential",
+    )
+    .await
+    .unwrap();
+    assert_eq!(response, b"authenticated with the secondary credential");
+    server_task.await.unwrap().unwrap();
+}
