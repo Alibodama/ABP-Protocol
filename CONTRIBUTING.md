@@ -12,11 +12,16 @@ Thank you for considering a contribution. ABP is experimental; correctness and t
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked --workspace --bins --release
 ```
 
-Include regression tests for parser boundaries, malformed input, authentication failures, and replay/reordering behavior where relevant. Do not commit secrets, private keys, credentials, personal configuration files, or generated build output.
+Include regression tests for parser boundaries, malformed input, authentication failures, and replay/reordering behavior where relevant. For parser and wire-format changes, add or update a fuzz target in `fuzz/fuzz_targets/` and run at least a short local campaign with `cargo fuzz` when available. Do not commit generated `fuzz/corpus`, `fuzz/artifacts`, or `fuzz/target` contents. Do not commit secrets, private keys, credentials, personal configuration files, or generated build output.
+
+## Security automation
+
+Public repositories run CodeQL, Dependency Review, and OpenSSF Scorecard in addition to the cross-platform CI and bounded parser fuzzing workflows. A skipped security workflow in a private repository is not a passing security scan.
 
 ## Pull requests
 
