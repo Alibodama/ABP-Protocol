@@ -136,6 +136,7 @@ jobs:
     permissions:
       contents: write
       attestations: write
+      artifact-metadata: write
       id-token: write
     steps:
       - name: Download release packages
