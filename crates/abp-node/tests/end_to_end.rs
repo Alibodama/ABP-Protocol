@@ -451,7 +451,6 @@ async fn client_rejects_an_untrusted_server_certificate() {
     assert!(server_task.await.unwrap().is_err());
 }
 
-
 #[tokio::test]
 async fn socks5_udp_associate_never_sends_to_unallowlisted_targets() {
     let target = UdpSocket::bind("127.0.0.1:0").await.unwrap();
@@ -512,7 +511,10 @@ async fn socks5_udp_associate_never_sends_to_unallowlisted_targets() {
         .await
         .expect("SOCKS5 client should notice the rejected UDP destination")
         .unwrap();
-    assert!(socks_result.is_err(), "the rejected upstream must close the association");
+    assert!(
+        socks_result.is_err(),
+        "the rejected upstream must close the association"
+    );
     assert!(server_task.await.unwrap().is_err());
 
     let target_result = target_task.await.unwrap();
