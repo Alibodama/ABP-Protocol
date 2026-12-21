@@ -33,7 +33,9 @@ artifact storage for release binaries.
 
 The final job downloads the platform archives, creates `SHA256SUMS`, uploads
 the manifest, and publishes the release only after all platform jobs succeed.
-A failed matrix job leaves the release as a draft.
+A failed matrix job leaves the release as a draft. The installer scripts verify
+each archive against its published SHA-256 sidecar before replacing local
+binaries. They do not install a service, generate secrets, or configure a VPN.
 
 ## Verify downloads
 
