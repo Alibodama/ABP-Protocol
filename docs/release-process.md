@@ -24,7 +24,7 @@ Pushing a `v*` tag starts the release workflow. It creates a draft release,
 then independently formats, lints, tests, and builds the workspace on five
 native targets: Linux x86-64, Linux ARM64, Windows x86-64, macOS Apple Silicon,
 and macOS Intel. Each runner creates its own archive and SHA-256 sidecar.
-Public repositories also receive GitHub artifact-provenance attestations for
+Public repositories also receive GitHub artifact attestations for
 each package and the consolidated checksum manifest. The workflow skips
 attestations for all private repositories; GitHub Free, Pro, and Team support
 private-repository attestations only on Enterprise Cloud. Each runner uploads its
