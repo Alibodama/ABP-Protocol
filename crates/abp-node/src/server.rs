@@ -29,8 +29,22 @@ pub async fn run(
     expected_token_hash: Zeroizing<[u8; 32]>,
     allowed_targets: HashSet<SocketAddr>,
 ) -> Result<()> {
+    run_with_tokens(listener, tls_config, vec![expected_token_hash], allowed_targets).await
+}
+
+/// Runs the server with a bounded set of active bearer credentials. Removing a
+/// credential from the configured set and restarting the process revokes it.
+pub async fn run_with_tokens(
+    listener: TcpListener,
+    tls_config: Arc<ServerConfig>,
+    expected_token_hashes: Vec<Zeroizing<[u8; 32]>>,
+    allowed_targets: HashSet<SocketAddr>,
+) -> Result<()> {
+    if expected_token_hashes.is_empty() || expected_token_hashes.len() > 256 {
+        bail!("the server requires between 1 and 256 active credentials");
+    }
     let acceptor = Arc::new(TlsAcceptor::from(tls_config));
-    let token_hash = Arc::new(expected_token_hash);
+    let token_hashes = Arc::new(expected_token_hashes);
     let allowed_targets = Arc::new(allowed_targets);
     let permits = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     let mut connection_tasks = JoinSet::new();
@@ -60,11 +74,11 @@ pub async fn run(
                     }
                 };
                 let acceptor = acceptor.clone();
-                let token_hash = token_hash.clone();
+                let token_hashes = token_hashes.clone();
                 let allowed_targets = allowed_targets.clone();
                 connection_tasks.spawn(async move {
                     if let Err(error) =
-                        serve_connection(socket, acceptor, token_hash, allowed_targets).await
+                        serve_connection_with_tokens(socket, acceptor, token_hashes, allowed_targets).await
                     {
                         eprintln!("ABP connection from {peer} closed: {error:#}");
                     }
@@ -97,6 +111,22 @@ pub async fn serve_connection(
     expected_token_hash: Arc<Zeroizing<[u8; 32]>>,
     allowed_targets: Arc<HashSet<SocketAddr>>,
 ) -> Result<()> {
+    serve_connection_with_tokens(
+        socket,
+        acceptor,
+        Arc::new(vec![Zeroizing::new(*expected_token_hash)]),
+        allowed_targets,
+    )
+    .await
+}
+
+/// Serves one connection using a set of active credential digests.
+pub async fn serve_connection_with_tokens(
+    socket: TcpStream,
+    acceptor: Arc<TlsAcceptor>,
+    expected_token_hashes: Arc<Vec<Zeroizing<[u8; 32]>>>,
+    allowed_targets: Arc<HashSet<SocketAddr>>,
+) -> Result<()> {
     let mut stream = timeout(TLS_HANDSHAKE_TIMEOUT, acceptor.accept(socket))
         .await
         .context("TLS handshake timed out")?
@@ -118,7 +148,7 @@ pub async fn serve_connection(
     let presented_result = token_digest(&auth.payload);
     auth.payload.zeroize();
     let presented = presented_result.context("validating bearer token")?;
-    let authenticated = bool::from(expected_token_hash[..].ct_eq(&presented[..]));
+    let authenticated = token_is_authorized(&presented, &expected_token_hashes);
     if !authenticated {
         send_error(&mut stream, b"authentication failed").await?;
         bail!("authentication failed");
@@ -424,4 +454,41 @@ where
     timeout(FRAME_TIMEOUT, write_frame(stream, frame))
         .await
         .context("writing ABP frame timed out")?
+}
+
+
+fn token_is_authorized(
+    presented: &[u8; 32],
+    expected: &[Zeroizing<[u8; 32]>],
+) -> bool {
+    // Compare every configured digest; do not reveal which credential matched
+    // through an early return.
+    let mut matched = 0u8;
+    for digest in expected {
+        matched |= u8::from(bool::from(digest[..].ct_eq(&presented[..])));
+    }
+    matched != 0
+}
+
+#[cfg(test)]
+mod credential_tests {
+    use super::*;
+    use crate::token_digest;
+
+    #[test]
+    fn accepts_any_active_credential_and_rejects_revoked_credentials() {
+        let first = b"first-active-token-with-at-least-32-bytes";
+        let second = b"second-active-token-with-at-least-32-bytes";
+        let revoked = b"revoked-token-with-at-least-32-bytes";
+        let active = vec![token_digest(first).unwrap(), token_digest(second).unwrap()];
+
+        assert!(token_is_authorized(&token_digest(first).unwrap(), &active));
+        assert!(token_is_authorized(&token_digest(second).unwrap(), &active));
+        assert!(!token_is_authorized(&token_digest(revoked).unwrap(), &active));
+
+        // Rotation/revocation is represented by replacing the active set.
+        let rotated = vec![token_digest(second).unwrap()];
+        assert!(token_is_authorized(&token_digest(second).unwrap(), &rotated));
+        assert!(!token_is_authorized(&token_digest(first).unwrap(), &rotated));
+    }
 }
