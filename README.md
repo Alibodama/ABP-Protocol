@@ -44,6 +44,14 @@ The fixed-target forwarder provides TCP forwarding. SOCKS5 supports TCP CONNECT 
 
 Install a published release with the checksum-verifying [Linux/macOS installer](scripts/install.sh) or [Windows PowerShell installer](scripts/install.ps1), or build from source. No binary release has been published yet; use the source-build steps below until the first reviewed release tag exists.
 
+To build and install the latest source directly from GitHub after the repository is public:
+
+```bash
+cargo install --locked --git https://github.com/Alibodama/ABP-Protocol.git --branch main abp-node --bins
+```
+
+The repository is currently private, so unauthenticated users cannot use this command until the owner completes the public-launch checklist. A local clone can always be installed with `cargo install --locked --path crates/abp-node --bins`.
+
 Install Rust 1.88 or newer with rustfmt and clippy, then run:
 
 ```bash
