@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability reporting
+    url: https://github.com/Alibodama/ABP-Protocol/blob/main/SECURITY.md
+    about: Do not disclose exploit details in public issues; follow the private reporting policy.
+  - name: Installation and operations guide
+    url: https://github.com/Alibodama/ABP-Protocol/blob/main/docs/operations.md
+    about: Read the setup, secrets, firewall, troubleshooting, and incident-response guidance.
+  - name: Roadmap and release gates
+    url: https://github.com/Alibodama/ABP-Protocol/blob/main/docs/roadmap.md
+    about: Check whether the requested capability is already planned or intentionally unsupported.
