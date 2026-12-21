@@ -15,11 +15,11 @@ sudo install -d -o root -g abp -m 0750 /etc/abp
 ABP_LISTEN=0.0.0.0:8443
 ABP_CERT=/etc/abp/server.crt.pem
 ABP_KEY=/etc/abp/server.key.pem
-ABP_SERVER_TOKEN=REPLACE_WITH_A_RANDOM_64_HEX_CHARACTER_TOKEN
+ABP_SERVER_TOKENS=REPLACE_WITH_TOKEN_ONE,REPLACE_WITH_TOKEN_TWO
 ABP_ALLOWED_TARGETS=203.0.113.25:443,198.51.100.10:80
 ```
 
-The token should be generated with `openssl rand -hex 32`. Restrict the env file to root ownership and group-readable only if the service needs it:
+Generate each token with `openssl rand -hex 32`; `ABP_SERVER_TOKENS` accepts 1–256 comma-separated tokens. Keep commas out of token values. For a single token, `ABP_SERVER_TOKEN` remains supported. Restrict the env file to root ownership and group-readable only if the service needs it:
 
 ```bash
 sudo chown root:abp /etc/abp/default.env
