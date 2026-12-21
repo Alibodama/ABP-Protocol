@@ -15,7 +15,7 @@ cargo build --locked --workspace --bins --release
 
 ## Continuous integration
 
-The CI workflow runs the following gates:
+The CI workflow runs the following gates. Public-repository security workflows also add CodeQL, Dependency Review, and OpenSSF Scorecard; these are intentionally skipped while the repository remains private on a plan without GitHub Code Security.
 
 | Gate | Coverage |
 |---|---|
@@ -28,6 +28,9 @@ The CI workflow runs the following gates:
 | MSRV | Rust 1.88 workspace check |
 | Dependency audit | Locked dependency vulnerability audit |
 | Container | Docker image build and server entry-point smoke test |
+| CodeQL (public repositories) | Rust static security analysis using CodeQL's no-build mode |
+| Dependency Review (public repositories) | Review newly introduced PR dependencies for known vulnerabilities |
+| OpenSSF Scorecard (public repositories) | Automated supply-chain and repository security posture checks |
 
 The process-level suite starts the actual CLI executables and verifies authenticated echo, fixed-target TCP forwarding, SOCKS5 CONNECT, and SOCKS5 UDP ASSOCIATE flows. Platform-specific tests may skip IPv6 cases when the runner does not provide IPv6 loopback support; such a skip is reported in test output and is not evidence of IPv6 behavior on that runner.
 
@@ -62,6 +65,10 @@ cargo fuzz run socks5-udp -- -max_total_time=30 -print_final_stats=1
 ```
 
 A configured workflow is not evidence that a campaign passed. Review the actual workflow result and preserve minimized crash inputs as regression cases. The current fuzz targets cover parser/codec input boundaries; ABP session-state transitions and TLS-wrapped protocol handling still need dedicated harnesses. Fuzz campaigns are useful evidence but do not replace protocol analysis or an independent security audit.
+
+## Public-repository security automation
+
+After the repository is public, the CodeQL workflow scans Rust source using the supported no-build extraction mode. Dependency Review evaluates dependency changes in pull requests, and OpenSSF Scorecard publishes repository supply-chain findings. These checks are supplemental; a clean report is not a security audit.
 
 ## What passing tests do not prove
 
