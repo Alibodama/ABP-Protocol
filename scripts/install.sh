@@ -2,14 +2,14 @@
 set -euo pipefail
 
 REPOSITORY="Alibodama/ABP-Protocol"
-VERSION="\${1:-latest}"
+VERSION="${1:-latest}"
 
 case "$VERSION" in
   latest)
-    RELEASE_BASE="https://github.com/\${REPOSITORY}/releases/latest/download"
+    RELEASE_BASE="https://github.com/${REPOSITORY}/releases/latest/download"
     ;;
   v[0-9]*)
-    RELEASE_BASE="https://github.com/\${REPOSITORY}/releases/download/\${VERSION}"
+    RELEASE_BASE="https://github.com/${REPOSITORY}/releases/download/${VERSION}"
     ;;
   *)
     echo "Usage: $0 [latest|vX.Y.Z[-prerelease]]" >&2
@@ -41,10 +41,10 @@ case "$OS" in
     ;;
 esac
 
-ARCHIVE="abp-\${ASSET}.tar.gz"
-CHECKSUM="\${ARCHIVE}.sha256"
+ARCHIVE="abp-${ASSET}.tar.gz"
+CHECKSUM="${ARCHIVE}.sha256"
 TMP_DIR="$(mktemp -d)"
-INSTALL_DIR="\${ABP_INSTALL_DIR:-$HOME/.local/bin}"
+INSTALL_DIR="${ABP_INSTALL_DIR:-$HOME/.local/bin}"
 
 cleanup() {
   rm -rf "$TMP_DIR"
@@ -54,8 +54,8 @@ trap cleanup EXIT
 download() {
   local name="$1"
   local destination="$2"
-  curl --fail --silent --show-error --location --retry 3 \\
-    "\${RELEASE_BASE}/\${name}" --output "$destination"
+  curl --fail --silent --show-error --location --retry 3 \
+    "${RELEASE_BASE}/${name}" --output "$destination"
 }
 
 echo "Downloading ABP package: $ARCHIVE"
@@ -78,7 +78,7 @@ else
   exit 1
 fi
 
-if [[ "\${ACTUAL,,}" != "\${EXPECTED,,}" ]]; then
+if [[ "${ACTUAL,,}" != "${EXPECTED,,}" ]]; then
   echo "SHA-256 verification failed; refusing to install" >&2
   exit 1
 fi
@@ -103,7 +103,8 @@ case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;
   *) echo "Add this directory to your PATH: $INSTALL_DIR" ;;
 esac
-echo "Installed versions:"
+echo "Checking installed CLI entry points:"
 for binary in abp-server abp-client abp-forward abp-socks; do
-  "$INSTALL_DIR/$binary" --version
+  "$INSTALL_DIR/$binary" --help >/dev/null
+  echo "  $binary: OK"
 done
