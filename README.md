@@ -39,15 +39,17 @@ The fixed-target forwarder provides TCP forwarding. SOCKS5 supports TCP CONNECT 
 - `abp-crypto`: experimental ordered ChaCha20-Poly1305 record primitive. It is not currently wired into the TCP node; TLS 1.3 protects the working transport.
 - `abp-node`: TLS 1.3 TCP server, echo client, fixed-target forwarder, SOCKS5 CONNECT/UDP ASSOCIATE proxy, authentication, and process-level integration tests for the shipped binaries.
 
-## Build
+## Build and install
+
+Install a published release with the checksum-verifying [Linux/macOS installer](scripts/install.sh) or [Windows PowerShell installer](scripts/install.ps1), or build from source. No binary release has been published yet; use the source-build steps below until the first reviewed release tag exists.
 
 Install Rust 1.88 or newer with rustfmt and clippy, then run:
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo build --workspace --bins --release
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked --workspace --bins --release
 ```
 
 ## Run a local echo test server
