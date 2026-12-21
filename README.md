@@ -28,6 +28,7 @@
 - TCP byte-stream forwarding to literal IP:port destinations explicitly allowlisted by the server administrator.
 - SOCKS5 no-authentication CONNECT and UDP ASSOCIATE support. UDP datagrams (including domain-name destinations) are carried inside the authenticated TLS stream; the server resolves domain names and enforces its exact IP:port allowlist.
 - Bounded connection count, bounded TLS handshake time, frame timeouts, and graceful Ctrl+C listener shutdown.
+- All four CLI binaries support `--version`/`-V` and `--help`, including before any server address, token, or certificate is configured.
 - Automated formatting, Clippy, unit tests, protocol integration tests, and process-level tests that launch all four CLI binaries and verify real TCP and UDP traffic on Linux, Windows, and macOS.
 - Cross-platform dependency audit, minimum-Rust-version check, release builds, CLI startup smoke tests, and Docker image smoke test.
 
