@@ -4,7 +4,7 @@
 
 - Confidentiality and integrity of bytes carried by the TLS 1.3 session.
 - Authenticity of the ABP server identity.
-- Authorization of clients possessing the shared bearer token.
+- Authorization of clients possessing any configured active bearer token.
 - Availability and bounded memory/connection use.
 - TLS certificate private key and application token.
 - Server-side destination allowlist that constrains TCP and UDP forwarding.
@@ -17,7 +17,7 @@ The server certificate and name validation are mandatory. A compromised or misis
 
 ## Authentication assumptions
 
-The client must trust the configured CA certificate and use the correct server DNS name. The bearer token must be high entropy and confidential; anyone who obtains it can authenticate as a client. All clients currently share one token, so the system cannot distinguish users or revoke one device independently. There is no token rotation/revocation API, mutual TLS client authentication, per-user quota, or per-source-IP rate limit.
+The client must trust the configured CA certificate and use the correct server DNS name. Each bearer token must be high entropy and confidential; anyone who obtains an active token can authenticate as a client. The server accepts a bounded set of active tokens and operators can revoke one by removing it from configuration and restarting the process. Tokens still share one destination policy, so the system cannot distinguish users or assign per-token permissions. There is no live revocation API, mutual TLS client authentication, per-user quota, or per-source-IP rate limit.
 
 ## TCP forwarding controls
 
@@ -45,7 +45,7 @@ The local fixed-target forwarder and SOCKS5 listener do not require a separate l
 
 1. The CLI forwarder and SOCKS5 proxy are not a system-wide VPN. They do not create a TUN/TAP interface or route all device traffic.
 2. SOCKS5 UDP datagrams are transported over TLS/TCP; there is no raw UDP tunnel or QUIC transport.
-3. The shared application token cannot be individually revoked or assigned per-user permissions.
+3. Active application tokens can be individually removed from the configured set with a restart, but they cannot be assigned per-user permissions or destination policies.
 4. There is no per-source-IP rate limiting, per-user quota, persistent audit log, or management API.
 5. Endpoint compromise, stolen server private keys, compromised trust roots, and token theft are not mitigated.
 6. The separate `abp-crypto` record primitive is not integrated into the TLS transport and has no key-establishment protocol.
