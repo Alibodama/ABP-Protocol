@@ -95,7 +95,12 @@ jobs:
           cp README.md SECURITY.md LICENSE dist/
           archive="${ASSET_NAME}.tar.gz"
           tar -czf "$archive" -C dist .
-          ARCHIVE_PATH="$archive" python - <<'PY'
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            PYTHON=python
+          else
+            PYTHON=python3
+          fi
+          ARCHIVE_PATH="$archive" "$PYTHON" - <<'PY'
           import hashlib
           import os
           from pathlib import Path
