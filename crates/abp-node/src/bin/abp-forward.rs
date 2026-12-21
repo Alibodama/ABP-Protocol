@@ -21,6 +21,10 @@ fn option(args: &[String], name: &str) -> Result<String> {
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
+    if args.iter().any(|value| value == "--version" || value == "-V") {
+        println!("abp-forward {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if args.iter().any(|value| value == "--help" || value == "-h") {
         println!("Usage: abp-forward --local 127.0.0.1:18080 --addr 127.0.0.1:8443 --server-name vpn.example.com --ca ca.crt.pem --remote 203.0.113.5:443");
         println!(
