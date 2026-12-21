@@ -1,0 +1,29 @@
+[package]
+name = "abp-protocol-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+abp-wire = { path = "../crates/abp-wire" }
+abp-node = { path = "../crates/abp-node" }
+libfuzzer-sys = "0.4"
+
+[[bin]]
+name = "abp-frame"
+path = "fuzz_targets/abp_frame.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "socks5-udp"
+path = "fuzz_targets/socks5_udp.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
