@@ -35,7 +35,7 @@ To compile and install all CLI binaries into Cargo's user bin directory. Check t
 cargo install --locked --path crates/abp-node --bins
 ```
 
-Make sure `$HOME/.cargo/bin` (Linux/macOS) or `%USERPROFILE%\.cargo\bin` (Windows) is on PATH.
+Make sure `$HOME/.cargo/bin` (Linux/macOS) or `%USERPROFILE%\.cargo\bin` (Windows) is on PATH. Verify the binaries with `abp-server --version`, `abp-client --version`, `abp-forward --version`, or `abp-socks --version`.
 
 ## Build and test
 
