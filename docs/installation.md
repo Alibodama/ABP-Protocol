@@ -27,6 +27,20 @@ powershell -ExecutionPolicy Bypass -File .\install-abp.ps1 -Version v0.1.0-alpha
 
 Replace the example tag with a published release tag. The repository does not yet have a published binary release; pushing a reviewed `v*` tag starts the release workflow. Use the source-build instructions below until the first release is published. The installers do not request administrator/root privileges and do not configure credentials or start a server automatically.
 
+## Install the current source directly from GitHub
+
+After the repository is public, Rust users can install all four command-line binaries without downloading a release archive:
+
+```bash
+cargo install --locked --git https://github.com/Alibodama/ABP-Protocol.git --branch main abp-node --bins
+```
+
+The repository is currently private, so this command is not available to unauthenticated users yet. While working from a local clone, use:
+
+```bash
+cargo install --locked --path crates/abp-node --bins
+```
+
 ## Install from source
 
 To compile and install all CLI binaries into Cargo's user bin directory. Check the installed version with `abp-server --version` (the other three binaries expose the same flag):
