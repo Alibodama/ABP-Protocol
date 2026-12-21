@@ -70,9 +70,8 @@ try {
 
     Write-Host "ABP binaries installed to $InstallDir"
     foreach ($binary in $binaries) {
-        & (Join-Path $InstallDir $binary) --help | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Installed binary failed its startup check: $binary" }
-        Write-Host "  ${binary}: OK"
+        & (Join-Path $InstallDir $binary) --version
+        if ($LASTEXITCODE -ne 0) { throw "Installed binary failed its version check: $binary" }
     }
 }
 finally {
