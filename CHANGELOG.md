@@ -10,7 +10,7 @@ All notable changes to ABP are recorded here.
 - Added public-repository CodeQL Rust scanning, Dependency Review, and OpenSSF Scorecard workflows.
 - Expanded weekly Dependabot coverage to Docker images and grouped Cargo/GitHub Actions updates.
 - Added Linux ARM64 and macOS Intel release targets; added public artifact-provenance attestations.
-- Added checksum-verifying Linux/macOS and Windows PowerShell installers for published release archives.
+- Added checksum-verifying Linux/macOS and Windows PowerShell installers for published release archives, with shell/PowerShell syntax checks in CI.
 - Corrected the installation guide's SOCKS5 UDP ASSOCIATE behavior and expanded Persian security documentation.
 - Added a process-level test suite that launches `abp-server`, `abp-client`, `abp-forward`, and `abp-socks` and proves real echo, TCP forward, SOCKS5 CONNECT, and UDP ASSOCIATE flows on Linux, Windows, and macOS.
 - Added SOCKS5 UDP ASSOCIATE over the authenticated TLS 1.3/TCP connection, with per-datagram server-side IP:port allowlisting and server-side domain resolution.
