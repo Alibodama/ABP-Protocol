@@ -15,7 +15,7 @@ cargo build --locked --workspace --bins --release
 
 ## Continuous integration
 
-The CI workflow runs the following gates. Public-repository security workflows also add CodeQL, Dependency Review, and OpenSSF Scorecard; these are intentionally skipped while the repository remains private on a plan without GitHub Code Security.
+The CI workflow runs the following gates. CodeQL, Dependency Review, and OpenSSF Scorecard are configured to run only when the repository is public. In this private repository those workflows are skipped, not passed.
 
 | Gate | Coverage |
 |---|---|
