@@ -49,6 +49,7 @@ The test suite includes regression coverage for:
 - SOCKS5 reserved fields, fragmentation, unsupported address types, zero ports, truncation, and datagram size limits.
 - UDP destination allowlist enforcement and upstream response source validation.
 - Real process-level TCP and UDP round trips.
+- Version output and startup help checks for every shipped CLI binary.
 
 ## Coverage-guided fuzzing
 
