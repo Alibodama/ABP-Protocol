@@ -77,8 +77,13 @@ pub async fn run_with_tokens(
                 let token_hashes = token_hashes.clone();
                 let allowed_targets = allowed_targets.clone();
                 connection_tasks.spawn(async move {
-                    if let Err(error) =
-                        serve_connection_with_tokens(socket, acceptor, token_hashes, allowed_targets).await
+                    if let Err(error) = serve_connection_with_tokens(
+                        socket,
+                        acceptor,
+                        token_hashes,
+                        allowed_targets,
+                    )
+                    .await
                     {
                         eprintln!("ABP connection from {peer} closed: {error:#}");
                     }
