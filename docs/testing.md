@@ -46,16 +46,22 @@ The test suite includes regression coverage for:
 - UDP destination allowlist enforcement and upstream response source validation.
 - Real process-level TCP and UDP round trips.
 
-## Fuzzing status
+## Coverage-guided fuzzing
 
-Dedicated coverage-guided fuzz targets and long-running fuzz campaigns are not yet configured. Deterministic malformed-input regression tests are useful but are not a substitute for fuzzing. Before a stable release, add fuzz targets for:
+The repository now contains cargo-fuzz targets for:
 
-1. ABP fixed-header and frame decoding in `abp-wire`.
-2. SOCKS5 UDP datagram parsing and encoding.
-3. ABP message/state transitions in the server.
-4. TLS-wrapped protocol handling under bounded memory and timeouts.
+1. ABP fixed-header and frame decoding in `abp-wire` (`abp-frame`).
+2. SOCKS5 UDP datagram parsing and response encoding (`socks5-udp`).
 
-Record corpus provenance, seed cases, fuzz duration, crashes, and minimized regression cases. Do not describe ABP as fuzz-tested until those campaigns have actually been run and their results recorded.
+The [Fuzzing workflow](../.github/workflows/fuzz.yml) runs both targets for a bounded 30-second campaign on relevant pull requests and weekly. It can also be started manually from the GitHub Actions tab. Run locally with a nightly Rust toolchain and cargo-fuzz:
+
+```bash
+cd fuzz
+cargo fuzz run abp-frame -- -max_total_time=30 -print_final_stats=1
+cargo fuzz run socks5-udp -- -max_total_time=30 -print_final_stats=1
+```
+
+A configured workflow is not evidence that a campaign passed. Review the actual workflow result and preserve minimized crash inputs as regression cases. The current fuzz targets cover parser/codec input boundaries; ABP session-state transitions and TLS-wrapped protocol handling still need dedicated harnesses. Fuzz campaigns are useful evidence but do not replace protocol analysis or an independent security audit.
 
 ## What passing tests do not prove
 
