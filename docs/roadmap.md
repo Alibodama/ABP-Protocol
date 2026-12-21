@@ -28,7 +28,7 @@
 - [ ] Linux TUN client with integration tests.
 - [ ] Windows client using supported tunnel APIs and signed driver/package decisions ([Issue #19](../../issues/19)).
 - [ ] Android VPNService client ([Issue #18](../../issues/18)).
-- [ ] macOS Network Extension client subject to signing and entitlements.
+- [ ] macOS Network Extension client subject to signing and entitlements ([Issue #19](../../issues/19)).
 - [ ] DNS handling and explicit UDP forwarding policy.
 
 ## Beta — additional transports and clients
