@@ -89,7 +89,7 @@ For real deployments, use a certificate issued by a CA trusted by client devices
 ## Start an echo server
 
 ```bash
-export ABP_SERVER_TOKEN="$(openssl rand -hex 32)"
+export ABP_SERVER_TOKENS="$(openssl rand -hex 32),$(openssl rand -hex 32)"
 cargo run --release -p abp-node --bin abp-server -- \
   --listen 127.0.0.1:8443 --cert server.crt.pem --key server.key.pem
 ```
@@ -108,7 +108,7 @@ cargo run --release -p abp-node --bin abp-client -- \
 The server administrator must explicitly allow each remote destination. Use literal IP:port values only; hostnames are not accepted. On the server:
 
 ```bash
-export ABP_SERVER_TOKEN="$(openssl rand -hex 32)"
+export ABP_SERVER_TOKEN="$(openssl rand -hex 32)"  # or use ABP_SERVER_TOKENS for staged rotation
 export ABP_ALLOWED_TARGETS="REPLACE_WITH_TARGET_IP:PORT"
 cargo run --release -p abp-node --bin abp-server -- \
   --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem
@@ -161,6 +161,6 @@ Build the server image:
 docker build -t alibodama/abp-server:0.1.0-alpha.1 .
 ```
 
-Run with a private environment configuration and mounted certificate/key files. Keep `ABP_SERVER_TOKEN` out of the image and source tree. See the Docker section in the root README for an invocation template.
+Run with a private environment configuration and mounted certificate/key files. Keep `ABP_SERVER_TOKEN` and `ABP_SERVER_TOKENS` out of the image and source tree. See the Docker section in the root README for an invocation template.
 
 The container image packages the server only. It does not provide a TUN device or system-wide VPN. Container-runtime hardening and resource limits remain the operator's responsibility.
