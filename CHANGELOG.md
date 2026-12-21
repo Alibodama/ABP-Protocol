@@ -2,6 +2,17 @@
 
 All notable changes to ABP are recorded here.
 
+## Unreleased
+
+- Added parser-boundary tests for SOCKS5 UDP sizes, truncation, invalid domains, and unsupported address types.
+- Added an end-to-end negative test proving that unallowlisted UDP destinations do not receive packets.
+- Added cargo-fuzz harnesses for ABP frame decoding and SOCKS5 UDP parsing/encoding, plus bounded scheduled/PR campaigns.
+- Added public-repository CodeQL Rust scanning, Dependency Review, and OpenSSF Scorecard workflows.
+- Expanded weekly Dependabot coverage to Docker images and grouped Cargo/GitHub Actions updates.
+- Added Linux ARM64 and macOS Intel release targets; added public artifact-provenance attestations.
+- Added checksum-verifying Linux/macOS and Windows PowerShell installers for published release archives.
+- Corrected the installation guide's SOCKS5 UDP ASSOCIATE behavior and expanded Persian security documentation.
+
 ## 0.1.0-alpha.1 — experimental source baseline
 
 - Added Rust workspace with abp-wire, abp-crypto, and abp-node crates.
@@ -14,8 +25,6 @@ All notable changes to ABP are recorded here.
 - Added bounded graceful server shutdown and stricter validation of authentication/open/close acknowledgements.
 - Fixed SOCKS5 domain-error handling to consume the full request before replying, including Windows TCP reset behavior.
 - No system-wide IP tunnel, TUN/TAP, graphical apps, or management plane is included.
-
-## Unreleased
 
 - Added a process-level test suite that launches `abp-server`, `abp-client`, `abp-forward`, and `abp-socks` and proves real echo, TCP forward, SOCKS5 CONNECT, and UDP ASSOCIATE flows on Linux, Windows, and macOS.
 - Added SOCKS5 UDP ASSOCIATE over the authenticated TLS 1.3/TCP connection, with per-datagram server-side IP:port allowlisting and server-side domain resolution.
