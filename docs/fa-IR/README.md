@@ -150,7 +150,7 @@ docker build -t alibodama/abp-server:0.1.0-alpha.1 .
 
 ## نصب سرور Linux با systemd
 
-نمونهٔ سرویس سخت‌سازی‌شده در پوشهٔ `systemd/` موجود است. راهنما را در [systemd/README.md](../../systemd/README.md) بخوانید. فایل محیطی باید شامل `ABP_LISTEN`، `ABP_CERT`، `ABP_KEY`، `ABP_SERVER_TOKEN` و در صورت نیاز `ABP_ALLOWED_TARGETS` باشد. فایل محیطی و کلید خصوصی باید فقط در اختیار حساب‌های مجاز باشند.
+نمونهٔ سرویس سخت‌سازی‌شده در پوشهٔ `systemd/` موجود است. راهنما را در [systemd/README.md](../../systemd/README.md) بخوانید. فایل محیطی باید شامل `ABP_LISTEN`، `ABP_CERT`، `ABP_KEY`، یکی از `ABP_SERVER_TOKEN` یا `ABP_SERVER_TOKENS` و در صورت نیاز `ABP_ALLOWED_TARGETS` باشد. فایل محیطی و کلید خصوصی باید فقط در اختیار حساب‌های مجاز باشند.
 
 ## ساختار امنیتی
 
