@@ -9,9 +9,13 @@
 
 # ABP Protocol
 
-**ALIBODAMA Protocol (ABP)** is an independent, open-source networking protocol project maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
+[![CI](https://github.com/Alibodama/ABP-Protocol/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Alibodama/ABP-Protocol/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-1.88%2B-orange?logo=rust)](https://www.rust-lang.org/)
 
-[فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Installation](docs/installation.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
+**ALIBODAMA Protocol (ABP)** is an experimental, independently designed application-layer networking protocol project licensed under Apache-2.0 and maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
+
+[فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Installation](docs/installation.md) · [Operations](docs/operations.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
 
 ## What works now
 
@@ -154,7 +158,7 @@ Set `ABP_SERVER_TOKEN` in the invoking environment (for example from a secrets m
 
 ## Linux service deployment
 
-A hardened example systemd template and setup guide are available in [systemd/](systemd/README.md). Review the service account, certificate permissions, environment file, and destination allowlist on the target host before enabling it.
+A hardened example systemd template and setup guide are available in [systemd/](systemd/README.md). The [Operations Guide](docs/operations.md) covers secrets, firewall boundaries, allowlist management, upgrades, troubleshooting, and incident response. Review the service account, certificate permissions, environment file, and destination allowlist on the target host before enabling it.
 
 ## Current limitations
 

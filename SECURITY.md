@@ -8,7 +8,7 @@ ABP is experimental pre-release software. It has not undergone an independent se
 
 Please do not publish exploit details in a public issue. Use GitHub's private vulnerability reporting feature for this repository when it is enabled. If private reporting is unavailable, contact the project maintainer through a private channel listed on the GitHub profile and provide only the minimum details needed to establish a secure communication path.
 
-Include affected commit/version, impact, prerequisites, reproduction steps, and any proposed mitigation. Avoid attaching real credentials or third-party personal data.
+Include the affected commit/version, impact, prerequisites, reproduction steps, and any proposed mitigation. Avoid attaching real credentials or third-party personal data.
 
 ## Security-critical contribution rules
 
@@ -21,9 +21,12 @@ Include affected commit/version, impact, prerequisites, reproduction steps, and 
 
 ## Current operational restrictions
 
-- The working TCP profile relies on rustls TLS 1.3 for transport confidentiality, integrity, key exchange, and server certificate authentication.
-- The client must validate the server certificate chain and peer name. Never add a mode that disables verification.
-- The server authorizes remote TCP destinations through an exact literal IP:port allowlist.
+- The working data plane uses rustls TLS 1.3 for transport confidentiality, integrity, key establishment, and server certificate authentication.
+- Clients must validate the server certificate chain and peer name. Never add a mode that disables verification.
+- The server authorizes TCP destinations using an exact literal IP:port allowlist.
+- SOCKS5 UDP ASSOCIATE is implemented by encapsulating each UDP datagram inside the authenticated TLS/TCP stream. The server resolves domain-name destinations and checks each resulting destination against the configured IP:port allowlist. This is not a raw UDP transport and inherits TCP head-of-line blocking.
 - The local fixed-target forwarder and SOCKS5 listener have no independent local authentication and reject non-loopback bind addresses.
-- Use high-entropy bearer tokens (the examples use openssl rand -hex 32); do not put real tokens in source control, shell history, or logs.
-- The alpha has no user-specific credentials, rotation/revocation, per-IP rate limits, or independent audit.
+- The server uses a shared bearer token for all clients. There are no per-user identities, independent token rotation/revocation, per-IP rate limits, or a management API.
+- Use high-entropy bearer tokens (for example, generate 32 random bytes with `openssl rand -hex 32`). Do not put real tokens in source control, command-line arguments, shell history, or logs.
+
+See [SECURITY.md](SECURITY.md), the [Security Model](docs/security-model.md), and the [Operations Guide](docs/operations.md) for the complete current boundary and deployment guidance.
