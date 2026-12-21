@@ -11,7 +11,7 @@
 
 [![CI](https://github.com/Alibodama/ABP-Protocol/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Alibodama/ABP-Protocol/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/Rust-1.88%2B-orange?logo=rust)](https://www.rust-lang.org/) [![GitHub stars](https://img.shields.io/github/stars/Alibodama/ABP-Protocol?style=social)](https://github.com/Alibodama/ABP-Protocol/stargazers)
+[![Rust](https://img.shields.io/badge/Rust-1.88%2B-orange?logo=rust)](https://www.rust-lang.org/) [![GitHub stars](https://img.shields.io/github/stars/Alibodama/ABP-Protocol?style=social)](https://github.com/Alibodama/ABP-Protocol/stargazers) [![CodeQL](https://github.com/Alibodama/ABP-Protocol/actions/workflows/codeql.yml/badge.svg)](https://github.com/Alibodama/ABP-Protocol/actions/workflows/codeql.yml)
 
 **ALIBODAMA Protocol (ABP)** is an experimental, independently designed application-layer networking protocol project licensed under Apache-2.0 and maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
 
