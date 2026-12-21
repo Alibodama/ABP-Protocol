@@ -34,6 +34,10 @@ fn allowed_targets() -> Result<HashSet<SocketAddr>> {
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
+    if args.iter().any(|value| value == "--version" || value == "-V") {
+        println!("abp-server {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if args.iter().any(|value| value == "--help" || value == "-h") {
         println!(
             "Usage: abp-server --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem"
