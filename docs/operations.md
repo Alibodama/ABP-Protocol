@@ -16,7 +16,7 @@ Generate a 256-bit random token using a cryptographically secure generator:
 openssl rand -hex 32
 ```
 
-The resulting 64-character hexadecimal value is suitable for the current 32–512-byte token validation. Generate it once for the service, store it in a root-controlled secret file or secret manager, and distribute it only to trusted client operators through a secure channel.
+The resulting 64-character hexadecimal value is suitable for the current 32–512-byte token validation. The server accepts up to 256 active tokens through `ABP_SERVER_TOKENS`, separated by commas; `ABP_SERVER_TOKEN` remains available for a single-token deployment. Store them in a root-controlled secret file or secret manager and distribute each token only to its intended operator through a secure channel.
 
 Do not:
 - Put a real token in Git, issue reports, screenshots, chat logs, or shell command arguments.
@@ -43,11 +43,11 @@ The allowlist does not configure the operating-system firewall. Apply independen
 - Restrict server egress to the approved destination networks and ports.
 - Do not assume that an empty allowlist is a substitute for firewall policy.
 
-## 4. Shared-token lifecycle
+## 4. Credential rotation and revocation
 
-All clients currently share one bearer token. There are no individual users, per-user permissions, or token revocation endpoints. Anyone who obtains the token can authenticate as part of the same trust group, subject to the server's destination allowlist.
+The server accepts 1–256 active bearer tokens. Each token is checked against a stored SHA-256 digest using constant-time comparison; the plaintext token is not retained in server state. `ABP_SERVER_TOKENS` is a comma-separated list. The legacy `ABP_SERVER_TOKEN` variable remains supported when the plural variable is absent.
 
-For a planned rotation, generate a new token, update the server's protected secret, update every authorized client, and restart/reconfigure the service in a coordinated maintenance window. A lost or exposed token cannot be revoked for one client independently; replace the shared token for the entire deployment.
+For a planned rotation, add a newly generated token while keeping the old token active, deploy/restart the server, update the intended client, then remove the old token and restart again. To revoke a lost token, remove only that token from the configured list and restart the service. This is restart-based revocation, not an online management API. All active tokens still share the same destination allowlist and permissions; per-user identities, quotas, and token-specific policy are not implemented. Never place commas inside a token.
 
 ## 5. Process and host hardening
 
@@ -67,7 +67,7 @@ The current alpha has bounded connection counts and timeouts, but it does not pr
 - Per-source-IP rate limiting or per-user quotas.
 - User/device inventory, session revocation, or an administrative API.
 - A metrics endpoint, audit event pipeline, or alerting integration.
-- Automatic certificate renewal or token rotation.
+- Automatic certificate renewal or live token rotation; credential changes require a controlled restart.
 - Protection against all volumetric or distributed denial-of-service attacks.
 
 Monitor the host using your normal operating-system and network observability stack. Keep monitoring outside the ABP process until a reviewed management/telemetry design is implemented.
@@ -77,7 +77,7 @@ Monitor the host using your normal operating-system and network observability st
 | Symptom | Checks |
 |---|---|
 | TLS certificate error | Confirm the CA bundle, certificate chain, certificate validity, and exact `--server-name` match. Do not disable verification. |
-| Authentication failed | Confirm the client and server use the same token, that it is 32–512 bytes, and that no whitespace was added. |
+| Authentication failed | Confirm the client token appears exactly in `ABP_SERVER_TOKENS` (or matches `ABP_SERVER_TOKEN`), is 32–512 bytes, and has no surrounding whitespace. |
 | Target not allowed | Confirm the exact literal IP:port appears in `ABP_ALLOWED_TARGETS`; DNS names are not valid allowlist entries. |
 | TCP destination unavailable | Check server egress firewall, upstream service health, routing, and the target-connect timeout. |
 | UDP applications feel slow | UDP ASSOCIATE uses TLS/TCP encapsulation and inherits TCP head-of-line blocking; it is not raw UDP. |
@@ -98,4 +98,4 @@ For a tagged release, verify the release workflow completed on all supported bui
 
 ## 9. Incident response
 
-If a token or private key may have been exposed, restrict network access immediately. Replace the shared token across the deployment; replace the certificate/key pair if the private key may be compromised; inspect host and firewall logs; remove unauthorized allowlist entries; and rebuild from a known reviewed commit. Preserve relevant evidence without copying secrets into public issues. Report implementation vulnerabilities through the private reporting path described in [SECURITY.md](../SECURITY.md).
+If a token or private key may have been exposed, restrict network access immediately. Remove the affected value from `ABP_SERVER_TOKENS` (or replace `ABP_SERVER_TOKEN`) and restart the service; replace the certificate/key pair if the private key may be compromised; inspect host and firewall logs; remove unauthorized allowlist entries; and rebuild from a known reviewed commit. Preserve relevant evidence without copying secrets into public issues. Report implementation vulnerabilities through the private reporting path described in [SECURITY.md](../SECURITY.md).
