@@ -14,4 +14,7 @@ List the exact commands run and their results. Do not mark checks as passed unle
 
 - [ ] `cargo fmt --all -- --check`
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings`
-- [ ] `cargo test --workspace`
+- [ ] `cargo test --locked --workspace`
+- [ ] `cargo build --locked --workspace --bins --release`
+- [ ] Parser/wire-format changes include updated fuzz targets or explain why they do not need one.
+- [ ] No generated build output, fuzz corpus, secrets, or private keys are included.
