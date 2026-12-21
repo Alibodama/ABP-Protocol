@@ -2,16 +2,48 @@
 
 ## Prerequisites
 
-- Rust stable with rustfmt and clippy.
-- OpenSSL for generating a local test certificate (optional if you already have a trusted certificate).
+For a prebuilt release, use the platform installer below; Rust is not required. For a source build, install Rust 1.88 or newer with rustfmt and clippy. OpenSSL is only needed to generate a local test certificate.
+
+## Install a prebuilt release
+
+The release workflow publishes native binaries for Linux x86-64/ARM64, Windows x86-64, and macOS Intel/Apple Silicon. Each archive includes `abp-server`, `abp-client`, `abp-forward`, and `abp-socks`, plus the README, security policy, and license. Installers verify the published SHA-256 sidecar before copying files.
+
+On Linux or macOS, download the installer and run it as your normal user:
+
+```bash
+curl -fsSLo abp-install.sh https://raw.githubusercontent.com/Alibodama/ABP-Protocol/main/scripts/install.sh
+chmod +x abp-install.sh
+./abp-install.sh v0.1.0-alpha.2
+```
+
+On Windows PowerShell:
+
+```powershell
+Invoke-WebRequest `
+  -Uri https://raw.githubusercontent.com/Alibodama/ABP-Protocol/main/scripts/install.ps1 `
+  -OutFile .\install-abp.ps1
+powershell -ExecutionPolicy Bypass -File .\install-abp.ps1 -Version v0.1.0-alpha.2
+```
+
+Replace the example tag with a published release tag. The repository does not yet have a published binary release; pushing a reviewed `v*` tag starts the release workflow. Use the source-build instructions below until the first release is published. The installers do not request administrator/root privileges and do not configure credentials or start a server automatically.
+
+## Install from source
+
+To compile and install all CLI binaries into Cargo's user bin directory:
+
+```bash
+cargo install --locked --path crates/abp-node --bins
+```
+
+Make sure `$HOME/.cargo/bin` (Linux/macOS) or `%USERPROFILE%\.cargo\bin` (Windows) is on PATH.
 
 ## Build and test
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo build --workspace --bins --release
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked --workspace --bins --release
 ```
 
 ## Local server certificate
@@ -97,7 +129,7 @@ cargo run --release -p abp-node --bin abp-socks -- \
   --server-name vpn.example.com --ca trusted-ca.pem
 ```
 
-Set the application proxy to SOCKS5 at 127.0.0.1:1080. The listener supports no-authentication CONNECT only, not BIND or UDP ASSOCIATE. It has no local password authentication, so bind it to loopback. Domain names are resolved by the client; DNS requests use the client's normal resolver and are not carried inside ABP. The selected IP:port is still checked against ABP_ALLOWED_TARGETS on the server.
+Set the application proxy to SOCKS5 at 127.0.0.1:1080. The listener supports no-authentication CONNECT and UDP ASSOCIATE; BIND and SOCKS5 UDP fragmentation are not supported. The local listener has no password authentication and rejects non-loopback binds. TCP CONNECT domain names are resolved by the client and the selected IP:port is checked against ABP_ALLOWED_TARGETS. For UDP ASSOCIATE, complete SOCKS5 UDP datagrams are carried inside the authenticated TLS/TCP stream; domain names are resolved by the server and each datagram's destination is checked against the same exact IP:port allowlist. This is not raw UDP and inherits TCP head-of-line blocking.
 
 ## Linux service deployment
 
@@ -105,7 +137,7 @@ The server binary can be installed with `cargo install --path crates/abp-node --
 
 ## Important limitation
 
-This release provides allowlisted TCP forwarding and a local SOCKS5 CONNECT proxy, not a system-wide VPN. It does not create a TUN/TAP device, route IP packets, intercept device traffic, or proxy UDP.
+This release provides allowlisted TCP forwarding and a local SOCKS5 proxy with CONNECT and UDP ASSOCIATE, not a system-wide VPN. It does not create a TUN/TAP device, route IP packets, or intercept all device traffic. UDP is encapsulated over TLS/TCP and is not a raw UDP tunnel.
 
 ## Docker server
 
