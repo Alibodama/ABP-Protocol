@@ -25,7 +25,9 @@ then independently formats, lints, tests, and builds the workspace on five
 native targets: Linux x86-64, Linux ARM64, Windows x86-64, macOS Apple Silicon,
 and macOS Intel. Each runner creates its own archive and SHA-256 sidecar.
 Public repositories also receive GitHub artifact-provenance attestations for
-each package and the consolidated checksum manifest. Each runner uploads its
+each package and the consolidated checksum manifest. The workflow skips
+attestations for all private repositories; GitHub Free, Pro, and Team support
+private-repository attestations only on Enterprise Cloud. Each runner uploads its
 archive and sidecar directly to the draft GitHub Release. This avoids consuming GitHub Actions
 artifact storage for release binaries.
 
@@ -55,7 +57,7 @@ hexadecimal digest with the published `.sha256` file.
 
 - Linux, Windows, and macOS builds are tested by the workflow before packaging.
 - Checksums detect accidental corruption; they do not prove who built a file.
-- Public Release packages and the checksum manifest receive verifiable GitHub build-provenance attestations. Private repositories on GitHub Free skip attestations because GitHub artifact attestations are not available for those private repositories.
+- Public Release packages and the checksum manifest receive verifiable GitHub build-provenance attestations. This workflow deliberately skips attestations for private repositories. GitHub Free, Pro, and Team only support attestations for public repositories; private repositories require Enterprise Cloud.
 - Reproducible bit-for-bit builds, signed native executables, and independent security certification are not claimed by this workflow.
 - The current product remains an alpha TCP relay and SOCKS5 proxy, not a
   system-wide VPN. Do not publish a stable 1.0 release until every gate in
