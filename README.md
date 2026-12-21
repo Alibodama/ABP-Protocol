@@ -11,7 +11,7 @@
 
 [![CI](https://github.com/Alibodama/ABP-Protocol/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Alibodama/ABP-Protocol/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/Rust-1.88%2B-orange?logo=rust)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/Rust-1.88%2B-orange?logo=rust)](https://www.rust-lang.org/) [![GitHub stars](https://img.shields.io/github/stars/Alibodama/ABP-Protocol?style=social)](https://github.com/Alibodama/ABP-Protocol/stargazers)
 
 **ALIBODAMA Protocol (ABP)** is an experimental, independently designed application-layer networking protocol project licensed under Apache-2.0 and maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
 
@@ -173,6 +173,18 @@ A hardened example systemd template and setup guide are available in [systemd/](
 Do not use this alpha as a production VPN. See [SECURITY.md](SECURITY.md) and the [roadmap](docs/roadmap.md).
 
 Pre-release binary packages are produced by the tag-triggered [release workflow](.github/workflows/release.yml). No stable release is published until the documented 1.0 acceptance gates pass.
+
+## Community and contribution
+
+ABP is an experimental open-source project. Contributions are welcome, especially reproducible bug reports, focused tests, protocol review, and work on the roadmap.
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- Use [GitHub Issues](https://github.com/Alibodama/ABP-Protocol/issues) for bugs and scoped feature work.
+- Review the current [1.0 roadmap](docs/roadmap.md) and the open [help wanted issues](https://github.com/Alibodama/ABP-Protocol/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help+wanted%22).
+- Report vulnerabilities using [SECURITY.md](SECURITY.md), not a public issue.
+- Follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+If ABP is useful to you, consider starring the repository and sharing a concrete, reproducible report or contribution. Stars are a signal of interest, not a substitute for security review or working implementations.
 
 ## License
 
