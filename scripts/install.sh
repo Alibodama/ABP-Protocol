@@ -105,8 +105,7 @@ case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;
   *) echo "Add this directory to your PATH: $INSTALL_DIR" ;;
 esac
-echo "Checking installed CLI entry points:"
+echo "Installed versions:"
 for binary in abp-server abp-client abp-forward abp-socks; do
-  "$INSTALL_DIR/$binary" --help >/dev/null
-  echo "  $binary: OK"
+  "$INSTALL_DIR/$binary" --version
 done
