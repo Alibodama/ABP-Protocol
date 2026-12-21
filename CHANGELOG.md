@@ -4,6 +4,8 @@ All notable changes to ABP are recorded here.
 
 ## Unreleased
 
+- Added support for 1–256 active bearer-token credentials through `ABP_SERVER_TOKENS`, with constant-time digest checks, legacy `ABP_SERVER_TOKEN` compatibility, and restart-based staged rotation/revocation.
+- Added unit coverage for active/revoked credential sets and a TLS end-to-end test using a secondary credential.
 - Added parser-boundary tests for SOCKS5 UDP sizes, truncation, invalid domains, and unsupported address types.
 - Added an end-to-end negative test proving that unallowlisted UDP destinations do not receive packets.
 - Added cargo-fuzz harnesses for ABP frame decoding and SOCKS5 UDP parsing/encoding, plus bounded scheduled/PR campaigns.
