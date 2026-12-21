@@ -7,8 +7,8 @@ The current ABP/1 data plane is an application protocol carried inside TLS 1.3 o
 - TLS 1.3 is required; older TLS versions are not enabled.
 - Clients use an explicit trust store and validate the server name. Certificate verification is mandatory.
 - Application authorization uses a bearer token sent only after the TLS handshake.
-- Tokens outside 32–512 bytes are rejected. The server stores a SHA-256 digest and compares presented digests in constant time. This design assumes tokens are generated with at least 256 bits of entropy; a human password is not an acceptable token.
-- The same configured token is shared by all clients. There is no per-user identity, rotation/revocation API, or mutual TLS client authentication.
+- Tokens outside 32–512 bytes are rejected. The server accepts 1–256 active tokens through `ABP_SERVER_TOKENS` (comma-separated), with `ABP_SERVER_TOKEN` retained for single-token compatibility. It stores SHA-256 digests and compares every configured digest in constant time. This design assumes tokens are generated with at least 256 bits of entropy; a human password is not acceptable.
+- Operators can stage rotation by adding a new token, migrating clients, then removing the old token and restarting the server. Removing a token and restarting revokes it. All active tokens still share the same destination allowlist; there are no per-user identities, per-token permissions, live revocation API, or mutual TLS client authentication.
 
 TLS is the active cryptographic channel. The separate `abp-crypto` ordered ChaCha20-Poly1305 record primitive is experimental, caller-keyed, and not integrated into the working node. It is not an extra layer of protection and must not be used as a standalone transport.
 
@@ -44,21 +44,21 @@ These limits reduce some resource-exhaustion risks but do not amount to comprehe
 - System-wide IP packet forwarding or a TUN/TAP interface.
 - Android VPNService, Windows tunnel GUI, Linux TUN client, or macOS Network Extension client.
 - QUIC or raw UDP transport.
-- Per-user identities, role-based authorization, independent credential lifecycle, or a management API/UI.
+- Per-user identities, role-based authorization, per-token destination policy, live revocation, or a management API/UI.
 - A formal protocol analysis, independent security audit, or penetration test.
 
 The current forwarder and SOCKS5 proxy are not a system-wide VPN and must not be marketed as one.
 
 ## Deployment requirements
 
-1. Generate a random token with at least 32 bytes of entropy. Do not reuse a personal password.
-2. Store the token and TLS private key in an OS-protected secret file or secret manager. Restrict file permissions and never commit them.
+1. Generate one or more random tokens with at least 32 bytes of entropy each. Do not reuse a personal password.
+2. Store `ABP_SERVER_TOKENS` and the TLS private key in an OS-protected secret file or secret manager. Restrict file permissions and never commit them.
 3. Use a certificate with the correct DNS/IP Subject Alternative Name and a chain trusted by clients.
 4. Keep client certificate and hostname verification enabled.
 5. Allowlist only the exact destination IP:port pairs that clients need.
 6. Apply host firewall rules to restrict inbound clients and outbound destinations.
 7. Run the server as an unprivileged service account and apply container CPU, memory, process, and network limits where applicable.
-8. Treat all clients as one trust group because the alpha uses a shared token. Replacing the token requires updating every client and restarting/reconfiguring the server.
+8. Treat all active tokens as one authorization group: they share the same destination policy. Credential revocation requires removing the token from the configured set and restarting the server.
 9. Review logs and operational access without collecting tokens, private keys, or application payloads.
 
 ABP remains experimental. Do not use it for sensitive or production workloads until its protocol, implementation, operational model, and platform integrations have received independent review and the release gates in [the roadmap](roadmap.md) are satisfied.
