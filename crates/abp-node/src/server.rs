@@ -119,7 +119,7 @@ pub async fn serve_connection(
     serve_connection_with_tokens(
         socket,
         acceptor,
-        Arc::new(vec![Zeroizing::new(*expected_token_hash)]),
+        Arc::new(vec![Zeroizing::new(**expected_token_hash)]),
         allowed_targets,
     )
     .await
