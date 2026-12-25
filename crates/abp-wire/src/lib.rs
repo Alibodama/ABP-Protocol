@@ -216,6 +216,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn golden_data_frame_matches_published_vector() {
+        let frame = Frame::new(MessageType::Data, 42, b"hello ABP".to_vec()).unwrap();
+        let encoded = frame.encode().unwrap();
+        assert_eq!(
+            encoded,
+            [
+                0x41, 0x42, 0x50, 0x31, 0x01, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2a, 0x00, 0x00,
+                0x00, 0x09, b'h', b'e', b'l', b'l', b'o', b' ', b'A', b'B', b'P',
+            ]
+        );
+    }
+
+    #[test]
     fn frame_round_trip() {
         let frame = Frame::new(MessageType::Data, 42, b"hello ABP".to_vec()).unwrap();
         let encoded = frame.encode().unwrap();

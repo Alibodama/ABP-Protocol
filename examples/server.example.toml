@@ -1,0 +1,9 @@
+# Example ABP server configuration.
+# The bearer token is intentionally absent. Export ABP_SERVER_TOKEN instead.
+role = "server"
+listen = "0.0.0.0:8443"
+cert = "server.crt.pem"
+key = "server.key.pem"
+max_connections = 128
+allowed_targets = ["203.0.113.10:443"]
+status_listen = "127.0.0.1:9090"

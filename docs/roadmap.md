@@ -41,3 +41,11 @@
 ## 1.0 release gates
 
 No stable release until system-wide networking, per-user credential lifecycle, resource controls, supported platform clients, installation steps, protocol conformance suite, fuzzing, and independent security assessment are complete. Publish performance claims only with reproducible measurements.
+
+## Completed in 0.1.0-alpha.2
+
+- Configuration file validation (`abp-config`).
+- Loopback status endpoint and `abp-manager` diagnostics command.
+- Framing microbenchmark with a measured, non-network result.
+
+Still not done: Android VPNService, Windows GUI, Linux TUN, macOS Network Extension, multi-user accounts, QUIC transport, and an independent security audit.

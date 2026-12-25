@@ -2,6 +2,16 @@
 
 All notable changes to ABP are recorded here.
 
+## 0.1.0-alpha.2
+
+- Added `abp-config` TOML validation for server and client files. Token fields and unknown keys are rejected.
+- Added optional loopback `/status` and `/health` diagnostics on `abp-server`. Responses contain counters only.
+- Added the `abp-manager` command for `validate` and `status`.
+- Added session counters for accepted connections, authentication failures, active sessions, frames, and data-payload bytes.
+- Added a reproducible in-process framing microbenchmark and recorded one measured run in `docs/benchmarks.md`.
+- Documented Linux, Windows, and macOS command-line client status, and recorded that Android VPNService is not implemented.
+- No graphical client, TUN device, or Android APK is included.
+
 ## 0.1.0-alpha.1 — experimental source baseline
 
 - Added Rust workspace with abp-wire, abp-crypto, and abp-node crates.

@@ -2,6 +2,7 @@ use abp_node::{
     client,
     client::{forward_socket, socks5_forward_socket},
     server::serve_connection,
+    stats::SessionStats,
     token_digest,
 };
 use rcgen::generate_simple_self_signed;
@@ -64,7 +65,14 @@ async fn start_server(
 
     let task = tokio::spawn(async move {
         let (socket, _) = listener.accept().await?;
-        serve_connection(socket, acceptor, token_hash, allowed_targets).await
+        serve_connection(
+            socket,
+            acceptor,
+            token_hash,
+            allowed_targets,
+            SessionStats::shared(),
+        )
+        .await
     });
     (address, task, client_config)
 }
@@ -95,7 +103,14 @@ async fn server_rejects_wrong_authentication_token() {
     let allowed_targets = Arc::new(HashSet::new());
     let server_task = tokio::spawn(async move {
         let (socket, _) = listener.accept().await.unwrap();
-        serve_connection(socket, acceptor, token_hash, allowed_targets).await
+        serve_connection(
+            socket,
+            acceptor,
+            token_hash,
+            allowed_targets,
+            SessionStats::shared(),
+        )
+        .await
     });
 
     let wrong_token = Zeroizing::new(b"a-different-token-that-is-also-long-enough".to_vec());
@@ -433,7 +448,14 @@ async fn client_rejects_an_untrusted_server_certificate() {
     let allowed_targets = Arc::new(HashSet::new());
     let server_task = tokio::spawn(async move {
         let (socket, _) = listener.accept().await.unwrap();
-        serve_connection(socket, acceptor, token_hash, allowed_targets).await
+        serve_connection(
+            socket,
+            acceptor,
+            token_hash,
+            allowed_targets,
+            SessionStats::shared(),
+        )
+        .await
     });
 
     let untrusted_config = ClientConfig::builder_with_protocol_versions(&[&rustls::version::TLS13])

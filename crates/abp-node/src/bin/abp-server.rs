@@ -1,21 +1,24 @@
-use abp_node::{server, tls, token_digest};
-use anyhow::{Context, Result};
-use std::{collections::HashSet, env, net::SocketAddr};
+use abp_config::{parse_config, NodeConfig};
+use abp_node::{server, stats::SessionStats, status, tls, token_digest};
+use anyhow::{bail, Context, Result};
+use std::{collections::HashSet, env, fs, net::SocketAddr, sync::Arc, time::Instant};
 use tokio::net::TcpListener;
 use zeroize::Zeroizing;
 
-fn option(args: &[String], name: &str) -> Result<String> {
-    let index = args
-        .iter()
-        .position(|value| value == name)
-        .ok_or_else(|| anyhow::anyhow!("missing required option {name}"))?;
+fn option(args: &[String], name: &str) -> Result<Option<String>> {
+    let Some(index) = args.iter().position(|value| value == name) else {
+        return Ok(None);
+    };
     args.get(index + 1)
         .cloned()
+        .map(Some)
         .ok_or_else(|| anyhow::anyhow!("missing value for {name}"))
 }
 
-fn allowed_targets() -> Result<HashSet<SocketAddr>> {
-    let raw = env::var("ABP_ALLOWED_TARGETS").unwrap_or_default();
+fn targets_from_env() -> Result<Option<HashSet<SocketAddr>>> {
+    let Ok(raw) = env::var("ABP_ALLOWED_TARGETS") else {
+        return Ok(None);
+    };
     let mut targets = HashSet::new();
     for item in raw
         .split(',')
@@ -28,7 +31,89 @@ fn allowed_targets() -> Result<HashSet<SocketAddr>> {
             })?,
         );
     }
-    Ok(targets)
+    Ok(Some(targets))
+}
+
+struct Launch {
+    listen: SocketAddr,
+    cert: String,
+    key: String,
+    max_connections: usize,
+    targets: HashSet<SocketAddr>,
+    status_listen: Option<SocketAddr>,
+}
+
+fn launch_from_args(args: &[String]) -> Result<Launch> {
+    let config_path = option(args, "--config")?;
+    let file_config = if let Some(path) = config_path {
+        let document = fs::read_to_string(&path)
+            .with_context(|| format!("reading configuration file {path}"))?;
+        match parse_config(&document).map_err(|error| anyhow::anyhow!(error))? {
+            NodeConfig::Server(config) => Some(config),
+            NodeConfig::Client(_) => bail!("abp-server requires role = \"server\""),
+        }
+    } else {
+        None
+    };
+
+    let listen_flag = option(args, "--listen")?;
+    let cert_flag = option(args, "--cert")?;
+    let key_flag = option(args, "--key")?;
+    let status_flag = option(args, "--status")?;
+
+    let (listen, cert, key, max_connections, file_targets, file_status) =
+        if let Some(config) = file_config {
+            (
+                config.listen,
+                config.cert,
+                config.key,
+                config.max_connections,
+                config.allowed_targets,
+                config.status_listen,
+            )
+        } else {
+            (
+                listen_flag
+                    .clone()
+                    .context("missing required option --listen")?
+                    .parse()
+                    .context("invalid listen address")?,
+                cert_flag
+                    .clone()
+                    .context("missing required option --cert")?,
+                key_flag.clone().context("missing required option --key")?,
+                128,
+                Vec::new(),
+                None,
+            )
+        };
+
+    let listen = match listen_flag {
+        Some(value) => value.parse().context("invalid listen address")?,
+        None => listen,
+    };
+    let cert = cert_flag.unwrap_or(cert);
+    let key = key_flag.unwrap_or(key);
+    let status_listen = match status_flag {
+        Some(value) => {
+            let address: SocketAddr = value.parse().context("invalid status address")?;
+            status::ensure_loopback_status(address)?;
+            Some(address)
+        }
+        None => file_status,
+    };
+    let targets = match targets_from_env()? {
+        Some(targets) => targets,
+        None => file_targets.into_iter().collect(),
+    };
+    Ok(Launch {
+        listen,
+        cert,
+        key,
+        max_connections,
+        targets,
+        status_listen,
+    })
 }
 
 #[tokio::main]
@@ -38,32 +123,59 @@ async fn main() -> Result<()> {
         println!(
             "Usage: abp-server --listen 0.0.0.0:8443 --cert server.crt.pem --key server.key.pem"
         );
+        println!("       abp-server --config server.toml");
         println!("Required environment: ABP_SERVER_TOKEN (at least 32 random bytes).");
         println!("Optional environment: ABP_ALLOWED_TARGETS=203.0.113.5:443,198.51.100.10:80");
+        println!("Optional flag: --status 127.0.0.1:9090 (loopback diagnostics only).");
+        println!("Do not put the bearer token in the configuration file.");
         return Ok(());
     }
 
-    let listen: SocketAddr = option(&args, "--listen")?
-        .parse()
-        .context("invalid listen address")?;
-    let cert = option(&args, "--cert")?;
-    let key = option(&args, "--key")?;
+    let launch = launch_from_args(&args)?;
     let token = Zeroizing::new(
         env::var("ABP_SERVER_TOKEN")
             .context("ABP_SERVER_TOKEN environment variable is required")?,
     );
     let token_hash = token_digest(token.as_bytes())?;
-    let targets = allowed_targets()?;
-
-    let tls_config = tls::load_server_config(cert, key)?;
-    let listener = TcpListener::bind(listen)
+    let tls_config = tls::load_server_config(&launch.cert, &launch.key)?;
+    let listener = TcpListener::bind(launch.listen)
         .await
-        .with_context(|| format!("binding ABP listener on {listen}"))?;
+        .with_context(|| format!("binding ABP listener on {}", launch.listen))?;
     let actual = listener.local_addr()?;
     println!("ABP/1 TLS 1.3 server listening on {actual}");
-    println!("Maximum concurrent connections: 128; per-frame limit: 1 MiB");
-    println!("Authorized TCP forwarding targets: {}", targets.len());
+    println!(
+        "Maximum concurrent connections: {}; per-frame limit: 1 MiB",
+        launch.max_connections
+    );
+    println!(
+        "Authorized TCP forwarding targets: {}",
+        launch.targets.len()
+    );
 
-    server::run(listener, tls_config, token_hash, targets).await?;
+    let stats = SessionStats::shared();
+    if let Some(status_listen) = launch.status_listen {
+        status::ensure_loopback_status(status_listen)?;
+        let status_listener = TcpListener::bind(status_listen)
+            .await
+            .with_context(|| format!("binding ABP status listener on {status_listen}"))?;
+        let bound = status_listener.local_addr()?;
+        println!("ABP status listening on {bound}");
+        let stats = Arc::clone(&stats);
+        tokio::spawn(async move {
+            if let Err(error) = status::serve(status_listener, stats, Instant::now()).await {
+                eprintln!("ABP status listener stopped: {error:#}");
+            }
+        });
+    }
+
+    server::run(
+        listener,
+        tls_config,
+        token_hash,
+        launch.targets,
+        launch.max_connections,
+        stats,
+    )
+    .await?;
     Ok(())
 }

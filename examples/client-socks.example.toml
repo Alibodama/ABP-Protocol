@@ -1,0 +1,8 @@
+# Example local SOCKS5 client configuration.
+# Export ABP_TOKEN separately. Do not store it in this file.
+role = "client"
+mode = "socks"
+server = "vpn.example.com:8443"
+server_name = "vpn.example.com"
+ca = "ca.crt.pem"
+local = "127.0.0.1:1080"

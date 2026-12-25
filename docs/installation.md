@@ -118,3 +118,19 @@ docker build -t alibodama/abp-server:0.1.0-alpha.1 .
 Run with a private environment configuration and mounted certificate/key files. Keep `ABP_SERVER_TOKEN` out of the image and source tree. See the Docker section in the root README for an invocation template.
 
 The container image packages the server only. It does not provide a TUN device or system-wide VPN. Container-runtime hardening and resource limits remain the operator's responsibility.
+
+## Configuration check
+
+`abp-manager` validates a TOML file without starting the network service:
+
+```bash
+cargo run --release -p abp-node --bin abp-manager -- validate examples/server.example.toml
+```
+
+To expose counters, add `status_listen = "127.0.0.1:9090"` or pass `--status 127.0.0.1:9090` to `abp-server`, then:
+
+```bash
+abp-manager status --addr 127.0.0.1:9090
+```
+
+The status document must not be exposed beyond the local machine. The server rejects a non-loopback status address.

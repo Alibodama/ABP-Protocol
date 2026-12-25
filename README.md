@@ -13,7 +13,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-1.88%2B-orange?logo=rust)](https://www.rust-lang.org/)
 
-**ALIBODAMA Protocol (ABP)** is an experimental, independently designed application-layer networking protocol project licensed under Apache-2.0 and maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.1. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
+**ALIBODAMA Protocol (ABP)** is an experimental, independently designed application-layer networking protocol project licensed under Apache-2.0 and maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.2. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
 
 [فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Installation](docs/installation.md) · [Operations](docs/operations.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
 
@@ -28,7 +28,11 @@
 - TCP byte-stream forwarding to literal IP:port destinations explicitly allowlisted by the server administrator.
 - SOCKS5 no-authentication CONNECT and UDP ASSOCIATE support. UDP datagrams (including domain-name destinations) are carried inside the authenticated TLS stream; the server resolves domain names and enforces its exact IP:port allowlist.
 - Bounded connection count, bounded TLS handshake time, frame timeouts, and graceful Ctrl+C listener shutdown.
-- Automated formatting, Clippy, unit tests, protocol integration tests, and process-level tests that launch all four CLI binaries and verify real TCP and UDP traffic on Linux, Windows, and macOS.
+- Automated formatting, Clippy, unit tests, protocol integration tests, and process-level tests that launch the CLI binaries and verify real TCP and UDP traffic on Linux, Windows, and macOS.
+- TOML configuration validation that rejects embedded tokens and non-loopback local or status listeners.
+- Optional loopback HTTP status listener (`/status`, `/health`) that exposes counters only.
+- `abp-manager validate` and `abp-manager status` for configuration checks and diagnostics.
+- An in-process framing microbenchmark. See [docs/benchmarks.md](docs/benchmarks.md). Measured numbers are codec timings, not network throughput.
 - Cross-platform dependency audit, minimum-Rust-version check, release builds, CLI startup smoke tests, and Docker image smoke test.
 
 The fixed-target forwarder provides TCP forwarding. SOCKS5 supports TCP CONNECT and UDP ASSOCIATE (UDP datagrams are carried inside TLS/TCP), but neither is a system-wide VPN. They do not create TUN/TAP interfaces, intercept device traffic, route IP packets, or provide a raw IP/UDP tunnel. Neither local listener has client authentication; the binaries now reject non-loopback bind addresses. Keep them on 127.0.0.1 or [::1].
@@ -166,8 +170,9 @@ A hardened example systemd template and setup guide are available in [systemd/](
 - The forwarder and SOCKS5 local listeners do not authenticate local applications and are hard-restricted to loopback. SOCKS5 supports unauthenticated CONNECT and UDP ASSOCIATE; BIND and UDP fragmentation are not supported.
 - Neither the forwarder nor SOCKS5 proxy is a system-wide IP tunnel or VPN.
 - The server uses a shared high-entropy bearer token; user identities, token rotation, revocation, and a management API do not yet exist.
-- No Android VPNService app, Windows GUI, Linux TUN client, macOS Network Extension client, or manager exists yet. The Rust command-line binaries do build for Windows and macOS.
+- No Android VPNService app, Windows GUI, Linux TUN client, or macOS Network Extension exists yet. The Rust command-line binaries, including `abp-manager`, do build for Windows and macOS. Platform notes are in `clients/`.
 - The standalone ABP record primitive is experimental and not used by the working TLS-protected TCP path.
+- `abp-manager` does not create users, rotate tokens, or edit a running server. It validates files and reads loopback counters.
 - The project has not undergone an independent security audit.
 
 Do not use this alpha as a production VPN. See [SECURITY.md](SECURITY.md) and the [roadmap](docs/roadmap.md).

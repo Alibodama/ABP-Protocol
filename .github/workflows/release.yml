@@ -83,7 +83,7 @@ jobs:
           else
             suffix=""
           fi
-          for binary in abp-server abp-client abp-forward abp-socks; do
+          for binary in abp-server abp-client abp-forward abp-socks abp-manager; do
             cp "target/release/${binary}${suffix}" dist/
           done
           cp README.md SECURITY.md LICENSE dist/

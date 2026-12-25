@@ -1,10 +1,20 @@
 use crate::{
     protocol::{read_frame, write_frame},
-    socks5_udp, token_digest, MAX_TOKEN_LEN, MIN_TOKEN_LEN,
+    socks5_udp,
+    stats::SessionStats,
+    token_digest, MAX_TOKEN_LEN, MIN_TOKEN_LEN,
 };
 use abp_wire::{Frame, MessageType};
 use anyhow::{bail, Context, Result};
-use std::{collections::HashSet, net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    collections::HashSet,
+    net::SocketAddr,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
 use subtle::ConstantTimeEq;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -16,7 +26,6 @@ use tokio::{
 use tokio_rustls::{rustls::ServerConfig, server::TlsAcceptor};
 use zeroize::{Zeroize, Zeroizing};
 
-const MAX_CONNECTIONS: usize = 128;
 const TLS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(300);
 const TARGET_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -28,11 +37,16 @@ pub async fn run(
     tls_config: Arc<ServerConfig>,
     expected_token_hash: Zeroizing<[u8; 32]>,
     allowed_targets: HashSet<SocketAddr>,
+    max_connections: usize,
+    stats: Arc<SessionStats>,
 ) -> Result<()> {
+    if max_connections == 0 {
+        bail!("max_connections must be at least 1");
+    }
     let acceptor = Arc::new(TlsAcceptor::from(tls_config));
     let token_hash = Arc::new(expected_token_hash);
     let allowed_targets = Arc::new(allowed_targets);
-    let permits = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+    let permits = Arc::new(Semaphore::new(max_connections));
     let mut connection_tasks = JoinSet::new();
     let shutdown = tokio::signal::ctrl_c();
     tokio::pin!(shutdown);
@@ -54,6 +68,7 @@ pub async fn run(
                 let permit = match permits.clone().try_acquire_owned() {
                     Ok(permit) => permit,
                     Err(_) => {
+                        stats.rejected_limit.fetch_add(1, Ordering::Relaxed);
                         eprintln!("connection limit reached; rejected {peer}");
                         drop(socket);
                         continue;
@@ -62,9 +77,11 @@ pub async fn run(
                 let acceptor = acceptor.clone();
                 let token_hash = token_hash.clone();
                 let allowed_targets = allowed_targets.clone();
+                let stats = stats.clone();
                 connection_tasks.spawn(async move {
+                    stats.accepted.fetch_add(1, Ordering::Relaxed);
                     if let Err(error) =
-                        serve_connection(socket, acceptor, token_hash, allowed_targets).await
+                        serve_connection(socket, acceptor, token_hash, allowed_targets, stats).await
                     {
                         eprintln!("ABP connection from {peer} closed: {error:#}");
                     }
@@ -96,6 +113,7 @@ pub async fn serve_connection(
     acceptor: Arc<TlsAcceptor>,
     expected_token_hash: Arc<Zeroizing<[u8; 32]>>,
     allowed_targets: Arc<HashSet<SocketAddr>>,
+    stats: Arc<SessionStats>,
 ) -> Result<()> {
     let mut stream = timeout(TLS_HANDSHAKE_TIMEOUT, acceptor.accept(socket))
         .await
@@ -105,13 +123,16 @@ pub async fn serve_connection(
     let mut auth = timeout(FRAME_TIMEOUT, read_frame(&mut stream))
         .await
         .context("waiting for ABP authentication timed out")??;
+    stats.record_in(auth.header.message_type, auth.payload.len());
     if auth.header.message_type != MessageType::Auth || auth.header.stream_id != 0 {
         auth.payload.zeroize();
+        stats.auth_failures.fetch_add(1, Ordering::Relaxed);
         bail!("expected ABP authentication frame");
     }
     if auth.payload.len() < MIN_TOKEN_LEN || auth.payload.len() > MAX_TOKEN_LEN {
         auth.payload.zeroize();
-        send_error(&mut stream, b"authentication failed").await?;
+        stats.auth_failures.fetch_add(1, Ordering::Relaxed);
+        send_error(&mut stream, b"authentication failed", &stats).await?;
         bail!("authentication failed");
     }
 
@@ -120,13 +141,18 @@ pub async fn serve_connection(
     let presented = presented_result.context("validating bearer token")?;
     let authenticated = bool::from(expected_token_hash[..].ct_eq(&presented[..]));
     if !authenticated {
-        send_error(&mut stream, b"authentication failed").await?;
+        stats.auth_failures.fetch_add(1, Ordering::Relaxed);
+        send_error(&mut stream, b"authentication failed", &stats).await?;
         bail!("authentication failed");
     }
+    stats.authenticated.fetch_add(1, Ordering::Relaxed);
+    let session_stats = Arc::clone(&stats);
+    let _active = ActiveSession::enter(&session_stats);
 
     send_frame(
         &mut stream,
         &Frame::new(MessageType::AuthOk, 0, b"ABP/1".to_vec())?,
+        &stats,
     )
     .await?;
 
@@ -134,8 +160,9 @@ pub async fn serve_connection(
         let frame = timeout(FRAME_TIMEOUT, read_frame(&mut stream))
             .await
             .context("ABP connection idle timeout")??;
+        stats.record_in(frame.header.message_type, frame.payload.len());
         if frame.header.stream_id != 0 {
-            send_error(&mut stream, b"unsupported stream id").await?;
+            send_error(&mut stream, b"unsupported stream id", &stats).await?;
             bail!("non-zero stream id is not supported by this alpha");
         }
         match frame.header.message_type {
@@ -144,9 +171,10 @@ pub async fn serve_connection(
                     send_frame(
                         &mut stream,
                         &Frame::new(MessageType::OpenOk, 0, b"UDP/1".to_vec())?,
+                        &stats,
                     )
                     .await?;
-                    return relay_udp(stream, allowed_targets).await;
+                    return relay_udp(stream, allowed_targets, stats).await;
                 }
 
                 let target_text =
@@ -155,7 +183,7 @@ pub async fn serve_connection(
                     .parse()
                     .context("ABP Open target must be a literal IP socket address")?;
                 if !allowed_targets.contains(&target) {
-                    send_error(&mut stream, b"target not allowed").await?;
+                    send_error(&mut stream, b"target not allowed", &stats).await?;
                     bail!("requested target is not in the server allowlist");
                 }
 
@@ -165,7 +193,7 @@ pub async fn serve_connection(
                 {
                     Ok(socket) => socket,
                     Err(error) => {
-                        send_error(&mut stream, b"target unavailable").await?;
+                        send_error(&mut stream, b"target unavailable", &stats).await?;
                         return Err(error).context("connecting to allowed target");
                     }
                 };
@@ -175,14 +203,16 @@ pub async fn serve_connection(
                 send_frame(
                     &mut stream,
                     &Frame::new(MessageType::OpenOk, 0, Vec::new())?,
+                    &stats,
                 )
                 .await?;
-                return relay(stream, upstream).await;
+                return relay(stream, upstream, stats).await;
             }
             MessageType::Data => {
                 send_frame(
                     &mut stream,
                     &Frame::new(MessageType::Data, 0, frame.payload)?,
+                    &stats,
                 )
                 .await?;
             }
@@ -190,16 +220,22 @@ pub async fn serve_connection(
                 send_frame(
                     &mut stream,
                     &Frame::new(MessageType::Pong, 0, frame.payload)?,
+                    &stats,
                 )
                 .await?;
             }
             MessageType::Pong => {}
             MessageType::Close => {
-                send_frame(&mut stream, &Frame::new(MessageType::Close, 0, Vec::new())?).await?;
+                send_frame(
+                    &mut stream,
+                    &Frame::new(MessageType::Close, 0, Vec::new())?,
+                    &stats,
+                )
+                .await?;
                 break;
             }
             _ => {
-                send_error(&mut stream, b"unexpected message type").await?;
+                send_error(&mut stream, b"unexpected message type", &stats).await?;
                 bail!("unexpected message type");
             }
         }
@@ -209,7 +245,11 @@ pub async fn serve_connection(
 
 /// Relays SOCKS5 UDP datagrams inside the authenticated TLS connection.
 /// Every resolved target must be an exact IP:port entry in the server allowlist.
-async fn relay_udp<T>(tls: T, allowed_targets: Arc<HashSet<SocketAddr>>) -> Result<()>
+async fn relay_udp<T>(
+    tls: T,
+    allowed_targets: Arc<HashSet<SocketAddr>>,
+    stats: Arc<SessionStats>,
+) -> Result<()>
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
@@ -234,6 +274,7 @@ where
             frame_result = timeout(FRAME_TIMEOUT, read_frame(&mut tls_reader)) => {
                 let frame = frame_result
                     .context("waiting for SOCKS5 UDP request timed out")??;
+                stats.record_in(frame.header.message_type, frame.payload.len());
                 if frame.header.stream_id != 0 {
                     bail!("non-zero stream ID in SOCKS5 UDP association");
                 }
@@ -267,13 +308,13 @@ where
                         send_frame(
                             &mut tls_writer,
                             &Frame::new(MessageType::Pong, 0, frame.payload)?,
-                        ).await?;
+                        &stats).await?;
                     }
                     MessageType::Close => {
                         send_frame(
                             &mut tls_writer,
                             &Frame::new(MessageType::Close, 0, Vec::new())?,
-                        ).await?;
+                        &stats).await?;
                         return Ok(());
                     }
                     MessageType::Error => bail!("client terminated SOCKS5 UDP association"),
@@ -293,7 +334,7 @@ where
                 send_frame(
                     &mut tls_writer,
                     &Frame::new(MessageType::Data, 0, response)?,
-                ).await?;
+                &stats).await?;
             }
             received = async {
                 match udp_v6.as_ref() {
@@ -313,7 +354,7 @@ where
                 send_frame(
                     &mut tls_writer,
                     &Frame::new(MessageType::Data, 0, response)?,
-                ).await?;
+                &stats).await?;
             }
         }
     }
@@ -342,7 +383,7 @@ async fn resolve_allowed_udp_target(
         .ok_or_else(|| anyhow::anyhow!("no resolved UDP destination is in the server allowlist"))
 }
 
-async fn relay<T>(tls: T, upstream: TcpStream) -> Result<()>
+async fn relay<T>(tls: T, upstream: TcpStream, stats: Arc<SessionStats>) -> Result<()>
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
@@ -363,7 +404,7 @@ where
                     send_frame(
                         &mut tls_writer,
                         &Frame::new(MessageType::Close, 0, Vec::new())?,
-                    ).await?;
+                    &stats).await?;
                     upstream_closed = true;
                     continue;
                 }
@@ -371,15 +412,16 @@ where
                 send_frame(
                     &mut tls_writer,
                     &Frame::new(MessageType::Data, 0, payload)?,
-                ).await?;
+                &stats).await?;
             }
             frame_result = timeout(FRAME_TIMEOUT, read_frame(&mut tls_reader)), if !client_closed => {
                 let frame = frame_result.context("waiting for client data timed out")??;
+                stats.record_in(frame.header.message_type, frame.payload.len());
                 if frame.header.stream_id != 0 {
                     send_frame(
                         &mut tls_writer,
                         &Frame::new(MessageType::Error, 0, b"unsupported stream id".to_vec())?,
-                    ).await?;
+                    &stats).await?;
                     bail!("non-zero stream ID in relay");
                 }
                 match frame.header.message_type {
@@ -392,7 +434,7 @@ where
                         send_frame(
                             &mut tls_writer,
                             &Frame::new(MessageType::Pong, 0, frame.payload)?,
-                        ).await?;
+                        &stats).await?;
                     }
                     MessageType::Close => {
                         upstream_writer.shutdown().await.context("half-closing upstream")?;
@@ -406,22 +448,44 @@ where
     Ok(())
 }
 
-async fn send_error<S>(stream: &mut S, message: &[u8]) -> Result<()>
+async fn send_error<S>(stream: &mut S, message: &[u8], stats: &SessionStats) -> Result<()>
 where
     S: tokio::io::AsyncWrite + Unpin,
 {
     send_frame(
         stream,
         &Frame::new(MessageType::Error, 0, message.to_vec())?,
+        stats,
     )
     .await
 }
 
-async fn send_frame<S>(stream: &mut S, frame: &Frame) -> Result<()>
+async fn send_frame<S>(stream: &mut S, frame: &Frame, stats: &SessionStats) -> Result<()>
 where
     S: tokio::io::AsyncWrite + Unpin,
 {
     timeout(FRAME_TIMEOUT, write_frame(stream, frame))
         .await
-        .context("writing ABP frame timed out")?
+        .context("writing ABP frame timed out")??;
+    stats.record_out(frame.header.message_type, frame.payload.len());
+    Ok(())
+}
+
+struct ActiveSession<'a> {
+    active: &'a AtomicU64,
+}
+
+impl<'a> ActiveSession<'a> {
+    fn enter(stats: &'a SessionStats) -> Self {
+        stats.active.fetch_add(1, Ordering::Relaxed);
+        Self {
+            active: &stats.active,
+        }
+    }
+}
+
+impl Drop for ActiveSession<'_> {
+    fn drop(&mut self) {
+        self.active.fetch_sub(1, Ordering::Relaxed);
+    }
 }
