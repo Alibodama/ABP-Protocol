@@ -51,6 +51,10 @@ cargo fuzz run socks5-udp -- -max_total_time=30 -print_final_stats=1
 
 A workflow definition is not evidence that a fuzz campaign passed. Review the actual GitHub Actions result and preserve any minimized crash input as a regression test. These initial targets cover parser/codec boundaries; TLS/session-state fuzz harnesses and an independent security review remain future work.
 
+## Supply-chain and static security automation
+
+The public-repository workflows also run CodeQL for Rust, Dependency Review on pull requests, and OpenSSF Scorecard on pushes to `main` and weekly. The release workflow generates GitHub artifact attestations for each native package and the consolidated checksum manifest. These signals improve source and build traceability, but they do not certify protocol correctness or replace an independent audit.
+
 ## What passing tests do not prove
 
 CI does not prove that a system-wide TUN/TAP data plane exists, that Android/Windows GUI/macOS Network Extension clients work, that the protocol is interoperable with an independent implementation, or that the software is free of vulnerabilities. The working SOCKS5 UDP profile carries datagrams inside TLS/TCP and therefore inherits TCP head-of-line blocking.
