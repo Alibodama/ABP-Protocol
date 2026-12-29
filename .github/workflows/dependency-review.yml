@@ -10,7 +10,8 @@ permissions:
 jobs:
   dependency-review:
     name: Review dependency changes
-    if: github.event.repository.private == false
+    # Enable after Dependency Graph is confirmed active in repository settings.
+    if: github.event.repository.private == false && vars.DEPENDENCY_GRAPH_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
