@@ -523,6 +523,25 @@ fn token_is_authorized(presented: &[u8; 32], expected: &[Zeroizing<[u8; 32]>]) -
     matched != 0
 }
 
+struct ActiveSession<'a> {
+    active: &'a AtomicU64,
+}
+
+impl<'a> ActiveSession<'a> {
+    fn enter(stats: &'a SessionStats) -> Self {
+        stats.active.fetch_add(1, Ordering::Relaxed);
+        Self {
+            active: &stats.active,
+        }
+    }
+}
+
+impl Drop for ActiveSession<'_> {
+    fn drop(&mut self) {
+        self.active.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 #[cfg(test)]
 mod credential_tests {
     use super::*;
@@ -558,24 +577,5 @@ mod credential_tests {
     #[test]
     fn rejects_an_empty_active_credential_set() {
         assert!(!token_is_authorized(&[0u8; 32], &[]));
-    }
-}
-
-struct ActiveSession<'a> {
-    active: &'a AtomicU64,
-}
-
-impl<'a> ActiveSession<'a> {
-    fn enter(stats: &'a SessionStats) -> Self {
-        stats.active.fetch_add(1, Ordering::Relaxed);
-        Self {
-            active: &stats.active,
-        }
-    }
-}
-
-impl Drop for ActiveSession<'_> {
-    fn drop(&mut self) {
-        self.active.fetch_sub(1, Ordering::Relaxed);
     }
 }
