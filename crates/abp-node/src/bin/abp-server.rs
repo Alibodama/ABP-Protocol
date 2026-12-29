@@ -5,6 +5,22 @@ use std::{collections::HashSet, env, fs, net::SocketAddr, sync::Arc, time::Insta
 use tokio::net::TcpListener;
 use zeroize::Zeroizing;
 
+fn parse_tokens(raw_tokens: &str) -> Result<Vec<Zeroizing<String>>> {
+    let tokens: Vec<Zeroizing<String>> = raw_tokens
+        .split(',')
+        .map(|value| Zeroizing::new(value.trim().to_owned()))
+        .collect();
+    if tokens.is_empty()
+        || tokens.len() > 256
+        || tokens
+            .iter()
+            .any(|token| token.len() < 32 || token.len() > 512)
+    {
+        bail!("configure between 1 and 256 comma-separated tokens, each 32-512 bytes");
+    }
+    Ok(tokens)
+}
+
 fn option(args: &[String], name: &str) -> Result<Option<String>> {
     let Some(index) = args.iter().position(|value| value == name) else {
         return Ok(None);
@@ -136,18 +152,7 @@ async fn main() -> Result<()> {
         .or_else(|_| env::var("ABP_SERVER_TOKEN"))
         .context("ABP_SERVER_TOKENS or ABP_SERVER_TOKEN environment variable is required")?;
     let raw_tokens = Zeroizing::new(raw_tokens);
-    let tokens: Vec<Zeroizing<String>> = raw_tokens
-        .split(',')
-        .map(|value| Zeroizing::new(value.trim().to_owned()))
-        .collect();
-    if tokens.is_empty()
-        || tokens.len() > 256
-        || tokens
-            .iter()
-            .any(|token| token.len() < 32 || token.len() > 512)
-    {
-        bail!("configure between 1 and 256 comma-separated tokens, each 32-512 bytes");
-    }
+    let tokens = parse_tokens(&raw_tokens)?;
     let token_hashes = tokens
         .iter()
         .map(|token| token_digest(token.as_bytes()))
@@ -194,4 +199,35 @@ async fn main() -> Result<()> {
     )
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_one_or_multiple_high_entropy_tokens() {
+        let one = "a".repeat(32);
+        let parsed = parse_tokens(&one).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].as_str(), one);
+
+        let first = "b".repeat(32);
+        let second = "c".repeat(64);
+        let parsed = parse_tokens(&format!("{first},{second}")).unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].as_str(), first);
+        assert_eq!(parsed[1].as_str(), second);
+    }
+
+    #[test]
+    fn rejects_empty_short_long_and_excessive_token_sets() {
+        assert!(parse_tokens("").is_err());
+        assert!(parse_tokens(&format!("{},", "a".repeat(32))).is_err());
+        assert!(parse_tokens("too-short").is_err());
+        assert!(parse_tokens(&"x".repeat(513)).is_err());
+
+        let too_many = vec!["z".repeat(32); 257].join(",");
+        assert!(parse_tokens(&too_many).is_err());
+    }
 }
