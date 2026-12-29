@@ -27,6 +27,10 @@ All notable changes to ABP are recorded here.
 
 ## Unreleased
 
+- Added checksum-verifying Linux/macOS and Windows installers for published CLI release archives.
+- Added Bash syntax and Windows PowerShell parser checks for release installers to cross-platform CI.
+- Added `--version` and `-V` support to all five command-line binaries.
+
 - Added support for 1–256 active bearer-token digests with constant-time comparisons and restart-based token rotation/revocation; legacy single-token configuration remains compatible.
 - Added an end-to-end TLS test that authenticates using a secondary active credential and unit tests for credential-set rotation/revocation.
 
