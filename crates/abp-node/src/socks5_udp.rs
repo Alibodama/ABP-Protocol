@@ -168,4 +168,51 @@ mod tests {
         assert!(parse_datagram(&reserved).is_err());
         assert!(parse_datagram(&zero_port).is_err());
     }
+
+    #[test]
+    fn rejects_datagrams_larger_than_the_udp_payload_limit() {
+        let mut packet = vec![0, 0, 0, 1, 127, 0, 0, 1, 0x01, 0xbb];
+        packet.resize(MAX_SOCKS_UDP_DATAGRAM + 1, b'x');
+        assert!(parse_datagram(&packet).is_err());
+    }
+
+    #[test]
+    fn accepts_the_largest_supported_ipv4_socks_datagram() {
+        let mut packet = vec![0, 0, 0, 1, 127, 0, 0, 1, 0x01, 0xbb];
+        packet.resize(MAX_SOCKS_UDP_DATAGRAM, b'x');
+        let parsed = parse_datagram(&packet).unwrap();
+        assert_eq!(parsed.port, 443);
+        assert_eq!(parsed.payload.len(), MAX_SOCKS_UDP_DATAGRAM - 10);
+    }
+
+    #[test]
+    fn truncated_prefixes_never_panic() {
+        let packet = [
+            0, 0, 0, 3, 11, b'e', b'x', b'a', b'm', b'p', b'l', b'e', b'.', b'c', b'o', b'm', 0,
+            53, 1,
+        ];
+        for end in 0..packet.len() {
+            let _ = parse_datagram(&packet[..end]);
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_domain_names_and_address_types() {
+        let empty_domain = [0, 0, 0, 3, 0, 0, 53];
+        let whitespace_domain = [0, 0, 0, 3, 3, b'a', b' ', b'b', 0, 53];
+        let invalid_utf8_domain = [0, 0, 0, 3, 1, 0xff, 0, 53];
+        let unknown_address_type = [0, 0, 0, 0x7f, 127, 0, 0, 1, 0, 53];
+
+        assert!(parse_datagram(&empty_domain).is_err());
+        assert!(parse_datagram(&whitespace_domain).is_err());
+        assert!(parse_datagram(&invalid_utf8_domain).is_err());
+        assert!(parse_datagram(&unknown_address_type).is_err());
+    }
+
+    #[test]
+    fn rejects_oversized_encoded_responses() {
+        let source: SocketAddr = "192.0.2.1:53".parse().unwrap();
+        let payload = vec![0u8; MAX_SOCKS_UDP_DATAGRAM];
+        assert!(encode_datagram(source, &payload).is_err());
+    }
 }
