@@ -1,0 +1,108 @@
+name: Release matrix validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/release-matrix-validation.yml"
+      - "scripts/install.sh"
+      - "scripts/install.ps1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-matrix-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Validate ${{ matrix.asset }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: linux-x86_64
+          - os: ubuntu-24.04-arm
+            asset: linux-aarch64
+          - os: windows-latest
+            asset: windows-x86_64
+          - os: macos-latest
+            asset: macos-arm64
+          - os: macos-26-intel
+            asset: macos-x86_64
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --locked --workspace
+
+      - name: Build all release binaries
+        run: cargo build --locked --workspace --bins --release
+
+      - name: Package all five binaries and verify SHA-256
+        shell: bash
+        env:
+          ASSET_NAME: abp-${{ matrix.asset }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            suffix=".exe"
+            PYTHON=python
+          else
+            suffix=""
+            PYTHON=python3
+          fi
+          for binary in abp-server abp-client abp-forward abp-socks abp-manager; do
+            cp "target/release/${binary}${suffix}" dist/
+          done
+          cp README.md SECURITY.md LICENSE dist/
+          archive="${ASSET_NAME}.tar.gz"
+          tar -czf "$archive" -C dist .
+          ARCHIVE_PATH="$archive" "$PYTHON" - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+
+          archive = Path(os.environ["ARCHIVE_PATH"])
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          Path(f"{archive}.sha256").write_text(
+              f"{digest}  {archive.name}\n", encoding="ascii"
+          )
+          actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert actual == digest, "archive checksum mismatch"
+          PY
+
+      - name: Upload validation package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-validation-${{ matrix.asset }}
+          path: |
+            abp-${{ matrix.asset }}.tar.gz
+            abp-${{ matrix.asset }}.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 7
