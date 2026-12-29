@@ -4,7 +4,7 @@
 
 - Confidentiality and integrity of data carried by the TLS 1.3 session.
 - Authenticity of the server identity.
-- Authorization of clients possessing the bearer token.
+- Authorization of clients possessing any configured active bearer token.
 - Availability and bounded memory/connection use.
 - TLS certificate private key and application token.
 - Server-side allowlist that constrains forwarding destinations.
@@ -15,7 +15,7 @@ An active network attacker may observe, inject, modify, truncate, replay, reorde
 
 ## Authentication assumptions
 
-The client must trust the configured CA certificate and use the correct server DNS name. A compromised or misissued trusted certificate can defeat server identity verification. The bearer token must be high entropy and confidential; anyone who obtains it can authenticate as a client. The current server has no user-specific credentials, rotation, or revocation.
+The client must trust the configured CA certificate and use the correct server DNS name. A compromised or misissued trusted certificate can defeat server identity verification. Every active bearer token must be high entropy and confidential; anyone who obtains one can authenticate as a client. The server accepts a bounded set of 1–256 token digests, and an operator can revoke one by removing it from configuration and restarting the process. Tokens still share one destination policy; user identities, per-token authorization, and live revocation are not implemented.
 
 ## Forwarding controls
 
@@ -26,7 +26,7 @@ The local SOCKS5 listener has no password authentication. An attacker who can ac
 ## Residual risks
 
 1. The TCP forwarder and SOCKS5 client are not a system-wide VPN and do not implement IP routing or UDP.
-2. The application token is shared among all clients and cannot be individually revoked.
+2. Active tokens can be revoked only by changing the configured set and restarting; all active tokens share the same destination allowlist and have no individual identity.
 3. There is no per-IP rate limit, per-user quota, or persistent operational audit log.
 4. Endpoint compromise, stolen server private keys, compromised trust roots, and token theft are not mitigated.
 5. The separate abp-crypto record primitive is not integrated into the TLS transport and has no key-establishment protocol.
