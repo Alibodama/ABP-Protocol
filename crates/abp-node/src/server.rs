@@ -513,10 +513,7 @@ where
     Ok(())
 }
 
-fn token_is_authorized(
-    presented: &[u8; 32],
-    expected: &[Zeroizing<[u8; 32]>],
-) -> bool {
+fn token_is_authorized(presented: &[u8; 32], expected: &[Zeroizing<[u8; 32]>]) -> bool {
     // Always compare every configured digest so the matching token's index
     // cannot be inferred from an early return.
     let mut matched = 0u8;
@@ -540,13 +537,22 @@ mod credential_tests {
 
         assert!(token_is_authorized(&token_digest(first).unwrap(), &active));
         assert!(token_is_authorized(&token_digest(second).unwrap(), &active));
-        assert!(!token_is_authorized(&token_digest(revoked).unwrap(), &active));
+        assert!(!token_is_authorized(
+            &token_digest(revoked).unwrap(),
+            &active
+        ));
 
         // Rotation and revocation take effect when the active set is replaced
         // on restart; no runtime management endpoint is exposed.
         let rotated = vec![token_digest(second).unwrap()];
-        assert!(token_is_authorized(&token_digest(second).unwrap(), &rotated));
-        assert!(!token_is_authorized(&token_digest(first).unwrap(), &rotated));
+        assert!(token_is_authorized(
+            &token_digest(second).unwrap(),
+            &rotated
+        ));
+        assert!(!token_is_authorized(
+            &token_digest(first).unwrap(),
+            &rotated
+        ));
     }
 
     #[test]
