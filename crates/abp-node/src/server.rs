@@ -40,11 +40,35 @@ pub async fn run(
     max_connections: usize,
     stats: Arc<SessionStats>,
 ) -> Result<()> {
+    run_with_tokens(
+        listener,
+        tls_config,
+        vec![expected_token_hash],
+        allowed_targets,
+        max_connections,
+        stats,
+    )
+    .await
+}
+
+/// Runs the server with a bounded set of active bearer-token digests.
+/// Removing a token from configuration and restarting the process revokes it.
+pub async fn run_with_tokens(
+    listener: TcpListener,
+    tls_config: Arc<ServerConfig>,
+    expected_token_hashes: Vec<Zeroizing<[u8; 32]>>,
+    allowed_targets: HashSet<SocketAddr>,
+    max_connections: usize,
+    stats: Arc<SessionStats>,
+) -> Result<()> {
     if max_connections == 0 {
         bail!("max_connections must be at least 1");
     }
+    if expected_token_hashes.is_empty() || expected_token_hashes.len() > 256 {
+        bail!("the server requires between 1 and 256 active credentials");
+    }
     let acceptor = Arc::new(TlsAcceptor::from(tls_config));
-    let token_hash = Arc::new(expected_token_hash);
+    let token_hashes = Arc::new(expected_token_hashes);
     let allowed_targets = Arc::new(allowed_targets);
     let permits = Arc::new(Semaphore::new(max_connections));
     let mut connection_tasks = JoinSet::new();
@@ -75,13 +99,13 @@ pub async fn run(
                     }
                 };
                 let acceptor = acceptor.clone();
-                let token_hash = token_hash.clone();
+                let token_hashes = token_hashes.clone();
                 let allowed_targets = allowed_targets.clone();
                 let stats = stats.clone();
                 connection_tasks.spawn(async move {
                     stats.accepted.fetch_add(1, Ordering::Relaxed);
                     if let Err(error) =
-                        serve_connection(socket, acceptor, token_hash, allowed_targets, stats).await
+                        serve_connection_with_tokens(socket, acceptor, token_hashes, allowed_targets, stats).await
                     {
                         eprintln!("ABP connection from {peer} closed: {error:#}");
                     }
@@ -115,6 +139,24 @@ pub async fn serve_connection(
     allowed_targets: Arc<HashSet<SocketAddr>>,
     stats: Arc<SessionStats>,
 ) -> Result<()> {
+    serve_connection_with_tokens(
+        socket,
+        acceptor,
+        Arc::new(vec![Zeroizing::new(**expected_token_hash)]),
+        allowed_targets,
+        stats,
+    )
+    .await
+}
+
+/// Serves one connection using every configured active credential digest.
+pub async fn serve_connection_with_tokens(
+    socket: TcpStream,
+    acceptor: Arc<TlsAcceptor>,
+    expected_token_hashes: Arc<Vec<Zeroizing<[u8; 32]>>>,
+    allowed_targets: Arc<HashSet<SocketAddr>>,
+    stats: Arc<SessionStats>,
+) -> Result<()> {
     let mut stream = timeout(TLS_HANDSHAKE_TIMEOUT, acceptor.accept(socket))
         .await
         .context("TLS handshake timed out")?
@@ -139,7 +181,7 @@ pub async fn serve_connection(
     let presented_result = token_digest(&auth.payload);
     auth.payload.zeroize();
     let presented = presented_result.context("validating bearer token")?;
-    let authenticated = bool::from(expected_token_hash[..].ct_eq(&presented[..]));
+    let authenticated = token_is_authorized(&presented, &expected_token_hashes);
     if !authenticated {
         stats.auth_failures.fetch_add(1, Ordering::Relaxed);
         send_error(&mut stream, b"authentication failed", &stats).await?;
@@ -469,6 +511,48 @@ where
         .context("writing ABP frame timed out")??;
     stats.record_out(frame.header.message_type, frame.payload.len());
     Ok(())
+}
+
+fn token_is_authorized(
+    presented: &[u8; 32],
+    expected: &[Zeroizing<[u8; 32]>],
+) -> bool {
+    // Always compare every configured digest so the matching token's index
+    // cannot be inferred from an early return.
+    let mut matched = 0u8;
+    for digest in expected {
+        matched |= u8::from(bool::from(digest[..].ct_eq(&presented[..])));
+    }
+    matched != 0
+}
+
+#[cfg(test)]
+mod credential_tests {
+    use super::*;
+    use crate::token_digest;
+
+    #[test]
+    fn checks_all_active_credentials_and_supports_rotation() {
+        let first = b"first-active-token-with-at-least-32-bytes";
+        let second = b"second-active-token-with-at-least-32-bytes";
+        let revoked = b"revoked-token-with-at-least-32-bytes";
+        let active = vec![token_digest(first).unwrap(), token_digest(second).unwrap()];
+
+        assert!(token_is_authorized(&token_digest(first).unwrap(), &active));
+        assert!(token_is_authorized(&token_digest(second).unwrap(), &active));
+        assert!(!token_is_authorized(&token_digest(revoked).unwrap(), &active));
+
+        // Rotation and revocation take effect when the active set is replaced
+        // on restart; no runtime management endpoint is exposed.
+        let rotated = vec![token_digest(second).unwrap()];
+        assert!(token_is_authorized(&token_digest(second).unwrap(), &rotated));
+        assert!(!token_is_authorized(&token_digest(first).unwrap(), &rotated));
+    }
+
+    #[test]
+    fn rejects_an_empty_active_credential_set() {
+        assert!(!token_is_authorized(&[0u8; 32], &[]));
+    }
 }
 
 struct ActiveSession<'a> {
