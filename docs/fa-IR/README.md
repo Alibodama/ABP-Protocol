@@ -18,6 +18,28 @@
 
 **این نسخه VPN سراسری نیست.** هنوز TUN/TAP و مسیریابی بسته‌های IP وجود ندارد. UDP برنامه‌ها فقط از طریق SOCKS5 UDP ASSOCIATE و درون TLS/TCP منتقل می‌شود؛ تونل خام UDP یا مسیریابی تمام ترافیک دستگاه پیاده‌سازی نشده است. اپلیکیشن Android، رابط گرافیکی Windows، کلاینت VPN سیستم‌عامل macOS یا پنل مدیریت کاربران نیز وجود ندارد.
 
+## نصب نسخهٔ منتشرشده
+
+گردش‌کار انتشار، پنج ابزار خط فرمان را برای Linux x86_64، Windows x86_64 و معماری Runner مربوط به macOS بسته‌بندی می‌کند. اسکریپت‌های نصب پیش از کپی فایل‌ها، SHA-256 بسته را با فایل checksum منتشرشده تطبیق می‌دهند.
+
+**هنوز هیچ Release باینری منتشر نشده است.** پس از اجرای موفق گردش‌کار انتشار با یک تگ نسخه، می‌توانید اسکریپت مربوط به سیستم‌عامل خود را دریافت و اجرا کنید. برای نسخه‌های آزمایشی، تگ دقیق را وارد کنید:
+
+Linux و macOS:
+
+```bash
+curl --fail --location --output install.sh https://raw.githubusercontent.com/Alibodama/ABP-Protocol/main/scripts/install.sh
+bash install.sh v0.1.0-alpha.3
+```
+
+Windows PowerShell:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/Alibodama/ABP-Protocol/main/scripts/install.ps1 -OutFile .\\install.ps1
+powershell -ExecutionPolicy Bypass -File .\\install.ps1 -Version v0.1.0-alpha.3
+```
+
+در Linux/macOS مسیر پیش‌فرض نصب `~/.local/bin` است و با `ABP_INSTALL_DIR` قابل تغییر است. در Windows فایل‌ها در مسیر Programs کاربر نصب می‌شوند و به PATH همان کاربر افزوده می‌شوند. پس از نصب ترمینال را دوباره باز کنید. این ابزارها Relay خط فرمان هستند و VPN سراسری یا درایور TUN/TAP نصب نمی‌کنند.
+
 ## پیش‌نیازها
 
 برای ساخت سورس به Rust نسخهٔ 1.88 یا بالاتر به همراه `rustfmt` و `clippy` نیاز دارید. برای ساخت گواهی آزمایشی نیز OpenSSL لازم است.
