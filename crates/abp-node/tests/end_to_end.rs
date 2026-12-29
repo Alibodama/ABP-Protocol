@@ -524,7 +524,10 @@ async fn socks5_udp_associate_never_sends_to_unallowlisted_targets() {
     }
     request.extend_from_slice(&target_address.port().to_be_bytes());
     request.extend_from_slice(b"must not leave the server");
-    application_udp.send_to(&request, relay_address).await.unwrap();
+    application_udp
+        .send_to(&request, relay_address)
+        .await
+        .unwrap();
 
     let socks_result = timeout(Duration::from_secs(5), socks_task)
         .await
