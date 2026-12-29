@@ -56,6 +56,7 @@ jobs:
             suffix=""
           fi
           for binary in abp-server abp-client abp-forward abp-socks abp-manager; do
+            "target/release/${binary}${suffix}" --version
             "target/release/${binary}${suffix}" --help
           done
 
