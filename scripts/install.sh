@@ -18,21 +18,26 @@ case "$VERSION" in
     ;;
 esac
 
-case "$(uname -s)" in
+OS="$(uname -s)"
+ARCH="$(uname -m)"
+
+case "$OS" in
   Linux)
-    case "$(uname -m)" in
+    case "$ARCH" in
       x86_64|amd64) ASSET="linux-x86_64" ;;
-      *)
-        echo "No Linux release asset is published for architecture $(uname -m)." >&2
-        exit 1
-        ;;
+      aarch64|arm64) ASSET="linux-aarch64" ;;
+      *) echo "Unsupported Linux architecture: $ARCH" >&2; exit 1 ;;
     esac
     ;;
   Darwin)
-    ASSET="macos-native"
+    case "$ARCH" in
+      arm64|aarch64) ASSET="macos-arm64" ;;
+      x86_64|amd64) ASSET="macos-x86_64" ;;
+      *) echo "Unsupported macOS architecture: $ARCH" >&2; exit 1 ;;
+    esac
     ;;
   *)
-    echo "Unsupported operating system: $(uname -s). Use install.ps1 on Windows." >&2
+    echo "Unsupported operating system: $OS (use install.ps1 on Windows)" >&2
     exit 1
     ;;
 esac
