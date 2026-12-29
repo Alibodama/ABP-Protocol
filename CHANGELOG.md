@@ -27,6 +27,11 @@ All notable changes to ABP are recorded here.
 
 ## Unreleased
 
+- Added coverage-guided fuzz targets and a bounded GitHub Actions fuzz workflow for ABP framing and SOCKS5 UDP parsing/encoding.
+- Expanded SOCKS5 UDP regression tests for boundary lengths, truncated prefixes, invalid domains, unsupported address types, and oversized responses.
+- Documented CI validation coverage and remaining security review gates.
+
+
 - Added support for 1–256 active bearer-token digests with constant-time comparisons and restart-based token rotation/revocation; legacy single-token configuration remains compatible.
 - Added an end-to-end TLS test that authenticates using a secondary active credential and unit tests for credential-set rotation/revocation.
 
