@@ -108,7 +108,7 @@ jobs:
         run: test -f Cargo.lock
 
       - name: Install cargo-audit
-        uses: taiki-e/install-action@v2.91.3
+        uses: taiki-e/install-action@v2.91.6
         with:
           tool: cargo-audit
           fallback: none

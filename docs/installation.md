@@ -7,7 +7,7 @@
 
 ## Install a published binary release
 
-A tag-triggered workflow packages the five CLI programs for Linux x86_64, Windows x86_64, and the native architecture of the macOS release runner. The package's SHA-256 sidecar is checked before installation. No binary release has been published yet, so these commands become usable after the first successful release tag. Pass the exact alpha tag when installing a prerelease.
+A tag-triggered workflow packages the five CLI programs for Linux x86_64 and ARM64, Windows x86_64, and macOS Intel and Apple Silicon. Each archive has a SHA-256 sidecar and a public build-provenance attestation. The Unix installer detects the native architecture and selects the matching Linux/macOS archive; the Windows PowerShell installer selects Windows x86_64. No binary release has been published yet, so these commands become usable after the first successful release tag. Pass the exact alpha tag when installing a prerelease.
 
 Linux/macOS:
 
@@ -29,9 +29,9 @@ The Unix installer defaults to `$HOME/.local/bin`; set `ABP_INSTALL_DIR` to over
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo build --workspace --bins --release
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked --workspace --bins --release
 ```
 
 ## Local server certificate
@@ -117,7 +117,7 @@ cargo run --release -p abp-node --bin abp-socks -- \
   --server-name vpn.example.com --ca trusted-ca.pem
 ```
 
-Set the application proxy to SOCKS5 at 127.0.0.1:1080. The listener supports no-authentication CONNECT only, not BIND or UDP ASSOCIATE. It has no local password authentication, so bind it to loopback. Domain names are resolved by the client; DNS requests use the client's normal resolver and are not carried inside ABP. The selected IP:port is still checked against ABP_ALLOWED_TARGETS on the server.
+Configure the application to use SOCKS5 at 127.0.0.1:1080. The listener supports unauthenticated CONNECT and UDP ASSOCIATE; BIND and UDP fragmentation (FRAG) are not implemented. UDP datagrams are encapsulated inside the authenticated TLS stream over TCP, so this is not raw UDP transport and it inherits TCP head-of-line blocking. The local listener has no password authentication and is restricted to loopback. For CONNECT, the client resolves domain names locally and the selected IP:port is checked against the server allowlist. For UDP ASSOCIATE, domain names are carried inside TLS and resolved by the server; the resolved IP:port must exactly match an entry in ABP_ALLOWED_TARGETS.
 
 ## Linux service deployment
 
@@ -125,7 +125,7 @@ The server binary can be installed with `cargo install --path crates/abp-node --
 
 ## Important limitation
 
-This release provides allowlisted TCP forwarding and a local SOCKS5 CONNECT proxy, not a system-wide VPN. It does not create a TUN/TAP device, route IP packets, intercept device traffic, or proxy UDP.
+This release provides allowlisted TCP forwarding and SOCKS5 CONNECT / UDP ASSOCIATE proxies, not a system-wide VPN. UDP datagrams are carried inside TLS/TCP; raw UDP transport, a TUN/TAP device, IP packet routing, and device-traffic interception are not implemented.
 
 ## Docker server
 
