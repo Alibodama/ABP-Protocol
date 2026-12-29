@@ -9,3 +9,5 @@
 *.pem
 *.p12
 *.pfx
+/fuzz/target/
+/fuzz/artifacts/
