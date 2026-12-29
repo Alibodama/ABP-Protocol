@@ -303,3 +303,38 @@ async fn shipped_cli_programs_run_real_echo_tcp_forward_and_socks5_tcp_udp_flows
     drop(forward);
     drop(server);
 }
+
+#[test]
+fn all_cli_binaries_report_the_package_version_without_runtime_configuration() {
+    let binaries = [
+        (env!("CARGO_BIN_EXE_abp-server"), "abp-server"),
+        (env!("CARGO_BIN_EXE_abp-client"), "abp-client"),
+        (env!("CARGO_BIN_EXE_abp-forward"), "abp-forward"),
+        (env!("CARGO_BIN_EXE_abp-socks"), "abp-socks"),
+        (env!("CARGO_BIN_EXE_abp-manager"), "abp-manager"),
+    ];
+
+    for (binary_path, binary_name) in binaries {
+        for flag in ["--version", "-V"] {
+            let output = Command::new(binary_path)
+                .arg(flag)
+                .output()
+                .unwrap_or_else(|error| panic!("failed to run {binary_name} {flag}: {error}"));
+            assert!(
+                output.status.success(),
+                "{binary_name} {flag} failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let actual = String::from_utf8(output.stdout)
+                .expect("version output must be UTF-8")
+                .trim()
+                .to_owned();
+            let expected = format!("{binary_name} {}", env!("CARGO_PKG_VERSION"));
+            assert_eq!(
+                actual,
+                expected,
+                "unexpected output from {binary_name} {flag}"
+            );
+        }
+    }
+}
