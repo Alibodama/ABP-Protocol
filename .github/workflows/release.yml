@@ -22,6 +22,7 @@ jobs:
       - name: Create draft release when one does not exist
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             release_args=(--draft --title "ABP $GITHUB_REF_NAME" --generate-notes)
@@ -32,21 +33,28 @@ jobs:
           fi
 
   build:
-    name: Test, build, and upload ${{ matrix.asset }}
+    name: Test, build, attest, and upload ${{ matrix.asset }}
     needs: prepare-release
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
+      attestations: write
+      artifact-metadata: write
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             asset: linux-x86_64
+          - os: ubuntu-24.04-arm
+            asset: linux-aarch64
           - os: windows-latest
             asset: windows-x86_64
           - os: macos-latest
-            asset: macos-native
+            asset: macos-arm64
+          - os: macos-26-intel
+            asset: macos-x86_64
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -80,8 +88,10 @@ jobs:
           mkdir -p dist
           if [[ "$RUNNER_OS" == "Windows" ]]; then
             suffix=".exe"
+            PYTHON=python
           else
             suffix=""
+            PYTHON=python3
           fi
           for binary in abp-server abp-client abp-forward abp-socks abp-manager; do
             cp "target/release/${binary}${suffix}" dist/
@@ -89,7 +99,7 @@ jobs:
           cp README.md SECURITY.md LICENSE dist/
           archive="${ASSET_NAME}.tar.gz"
           tar -czf "$archive" -C dist .
-          ARCHIVE_PATH="$archive" python - <<'PY'
+          ARCHIVE_PATH="$archive" "$PYTHON" - <<'PY'
           import hashlib
           import os
           from pathlib import Path
@@ -101,9 +111,16 @@ jobs:
           )
           PY
 
+      - name: Attest release package provenance (public repositories)
+        if: github.event.repository.private == false
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: abp-${{ matrix.asset }}.tar.gz
+
       - name: Upload platform package to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           ASSET_NAME: abp-${{ matrix.asset }}
         shell: bash
         run: |
@@ -117,10 +134,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      attestations: write
+      artifact-metadata: write
+      id-token: write
     steps:
       - name: Download release packages
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           mkdir -p release-assets
           gh release download "$GITHUB_REF_NAME" \
@@ -134,9 +155,16 @@ jobs:
           cd ..
           mv release-assets/SHA256SUMS SHA256SUMS
 
+      - name: Attest checksum manifest provenance (public repositories)
+        if: github.event.repository.private == false
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: SHA256SUMS
+
       - name: Upload manifest and publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release upload "$GITHUB_REF_NAME" SHA256SUMS --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false
