@@ -474,6 +474,79 @@ async fn client_rejects_an_untrusted_server_certificate() {
 }
 
 #[tokio::test]
+async fn socks5_udp_associate_never_sends_to_unallowlisted_targets() {
+    let target = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let target_address = target.local_addr().unwrap();
+    let target_task = tokio::spawn(async move {
+        let mut buffer = [0u8; 128];
+        timeout(Duration::from_millis(300), target.recv_from(&mut buffer)).await
+    });
+
+    // An empty allowlist must reject this destination before any UDP packet
+    // reaches the local upstream socket.
+    let (abp_address, server_task, client_config) = start_server(HashSet::new()).await;
+    let local_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let local_address = local_listener.local_addr().unwrap();
+    let token = Arc::new(Zeroizing::new(String::from_utf8(TOKEN.to_vec()).unwrap()));
+    let socks_task = tokio::spawn(async move {
+        let (local_socket, _) = local_listener.accept().await.unwrap();
+        socks5_forward_socket(local_socket, abp_address, "localhost", client_config, token).await
+    });
+
+    let mut control = TcpStream::connect(local_address).await.unwrap();
+    control.write_all(&[5, 1, 0]).await.unwrap();
+    let mut method_reply = [0u8; 2];
+    control.read_exact(&mut method_reply).await.unwrap();
+    assert_eq!(method_reply, [5, 0]);
+
+    control
+        .write_all(&[5, 3, 0, 1, 0, 0, 0, 0, 0, 0])
+        .await
+        .unwrap();
+    let mut associate_reply = [0u8; 10];
+    control.read_exact(&mut associate_reply).await.unwrap();
+    assert_eq!(&associate_reply[..4], &[5, 0, 0, 1]);
+    let relay_address = SocketAddr::new(
+        std::net::IpAddr::V4(std::net::Ipv4Addr::new(
+            associate_reply[4],
+            associate_reply[5],
+            associate_reply[6],
+            associate_reply[7],
+        )),
+        u16::from_be_bytes([associate_reply[8], associate_reply[9]]),
+    );
+
+    let application_udp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mut request = vec![0, 0, 0, 1];
+    match target_address {
+        SocketAddr::V4(address) => request.extend_from_slice(&address.ip().octets()),
+        SocketAddr::V6(_) => panic!("test target must be IPv4"),
+    }
+    request.extend_from_slice(&target_address.port().to_be_bytes());
+    request.extend_from_slice(b"must not leave the server");
+    application_udp.send_to(&request, relay_address).await.unwrap();
+
+    let socks_result = timeout(Duration::from_secs(5), socks_task)
+        .await
+        .expect("SOCKS5 client should notice the rejected UDP destination")
+        .unwrap();
+    assert!(
+        socks_result.is_err(),
+        "the rejected upstream must close the association"
+    );
+    assert!(server_task.await.unwrap().is_err());
+
+    let target_result = target_task.await.unwrap();
+    assert!(
+        target_result.is_err(),
+        "an unallowlisted UDP destination must never receive a datagram"
+    );
+
+    drop(control);
+    drop(application_udp);
+}
+
+#[tokio::test]
 async fn server_accepts_a_secondary_active_credential() {
     const SECOND_TOKEN: &[u8] = b"ABP-secondary-token-also-longer-than-32-bytes";
 
