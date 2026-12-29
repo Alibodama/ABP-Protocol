@@ -21,6 +21,13 @@ fn option(args: &[String], name: &str) -> Result<String> {
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
+    if args
+        .iter()
+        .any(|value| value == "--version" || value == "-V")
+    {
+        println!("abp-socks {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if args.iter().any(|value| value == "--help" || value == "-h") {
         println!(
             "Usage: abp-socks --local 127.0.0.1:1080 --addr vpn.example.com:8443 --server-name vpn.example.com --ca trusted-ca.pem"
