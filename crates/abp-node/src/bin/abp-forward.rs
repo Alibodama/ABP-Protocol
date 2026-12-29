@@ -21,7 +21,10 @@ fn option(args: &[String], name: &str) -> Result<String> {
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
-    if args.iter().any(|value| value == "--version" || value == "-V") {
+    if args
+        .iter()
+        .any(|value| value == "--version" || value == "-V")
+    {
         println!("abp-forward {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
