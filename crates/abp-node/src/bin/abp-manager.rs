@@ -55,6 +55,10 @@ fn status(address: &str) -> Result<()> {
 
 fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
+    if args.iter().any(|value| value == "--version" || value == "-V") {
+        println!("abp-manager {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if args.len() < 2 || args.iter().any(|value| value == "--help" || value == "-h") {
         print_help();
         return Ok(());
