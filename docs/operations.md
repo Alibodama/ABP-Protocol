@@ -45,9 +45,9 @@ The allowlist does not configure the operating-system firewall. Apply independen
 
 ## 4. Shared-token lifecycle
 
-All clients currently share one bearer token. There are no individual users, per-user permissions, or token revocation endpoints. Anyone who obtains the token can authenticate as part of the same trust group, subject to the server's destination allowlist.
+The server accepts 1–256 active bearer tokens from `ABP_SERVER_TOKENS`, or the legacy single `ABP_SERVER_TOKEN`. Each token is 32–512 bytes; only SHA-256 digests are retained and every configured digest is compared in constant time. All tokens share one destination allowlist and have no individual user identity or permissions. Anyone who obtains an active token can authenticate subject to that shared destination policy.
 
-For a planned rotation, generate a new token, update the server's protected secret, update every authorized client, and restart/reconfigure the service in a coordinated maintenance window. A lost or exposed token cannot be revoked for one client independently; replace the shared token for the entire deployment.
+For a planned rotation, add a new random token to `ABP_SERVER_TOKENS`, deploy it to the intended client, and restart the server. After confirming the client has migrated, remove the old token and restart again. To revoke a compromised token, remove it from `ABP_SERVER_TOKENS` and restart immediately. Keep the secret file readable only by the service account. There is no live revocation endpoint, and active sessions are not terminated by a configuration change.
 
 ## 5. Process and host hardening
 
@@ -67,7 +67,7 @@ The current alpha has bounded connection counts and timeouts, but it does not pr
 - Per-source-IP rate limiting or per-user quotas.
 - User/device inventory, session revocation, or an administrative API.
 - A metrics endpoint, audit event pipeline, or alerting integration.
-- Automatic certificate renewal or token rotation.
+- Automatic certificate renewal, token lifecycle automation, or live revocation.
 - Protection against all volumetric or distributed denial-of-service attacks.
 
 Monitor the host using your normal operating-system and network observability stack. Keep monitoring outside the ABP process until a reviewed management/telemetry design is implemented.
@@ -98,4 +98,4 @@ For a tagged release, verify the release workflow completed on all supported bui
 
 ## 9. Incident response
 
-If a token or private key may have been exposed, restrict network access immediately. Replace the shared token across the deployment; replace the certificate/key pair if the private key may be compromised; inspect host and firewall logs; remove unauthorized allowlist entries; and rebuild from a known reviewed commit. Preserve relevant evidence without copying secrets into public issues. Report implementation vulnerabilities through the private reporting path described in [SECURITY.md](../SECURITY.md).
+If a token or private key may have been exposed, restrict network access immediately. Remove the affected value from `ABP_SERVER_TOKENS` and restart the server; if using legacy `ABP_SERVER_TOKEN`, replace it across the deployment; replace the certificate/key pair if the private key may be compromised; inspect host and firewall logs; remove unauthorized allowlist entries; and rebuild from a known reviewed commit. Preserve relevant evidence without copying secrets into public issues. Report implementation vulnerabilities through the private reporting path described in [SECURITY.md](../SECURITY.md).
