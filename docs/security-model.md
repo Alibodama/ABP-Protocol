@@ -8,7 +8,7 @@ The current ABP/1 data plane is an application protocol carried inside TLS 1.3 o
 - Clients use an explicit trust store and validate the server name. Certificate verification is mandatory.
 - Application authorization uses a bearer token sent only after the TLS handshake.
 - Tokens outside 32–512 bytes are rejected. The server stores a SHA-256 digest and compares presented digests in constant time. This design assumes tokens are generated with at least 256 bits of entropy; a human password is not an acceptable token.
-- The same configured token is shared by all clients. There is no per-user identity, rotation/revocation API, or mutual TLS client authentication.
+- The server accepts 1–256 active bearer tokens; a single legacy `ABP_SERVER_TOKEN` is still supported. Only token digests are retained and every digest is compared in constant time. All active tokens share one destination policy. There is no per-user identity, per-token permission, live rotation/revocation API, or mutual TLS client authentication.
 
 TLS is the active cryptographic channel. The separate `abp-crypto` ordered ChaCha20-Poly1305 record primitive is experimental, caller-keyed, and not integrated into the working node. It is not an extra layer of protection and must not be used as a standalone transport.
 
@@ -44,7 +44,7 @@ These limits reduce some resource-exhaustion risks but do not amount to comprehe
 - System-wide IP packet forwarding or a TUN/TAP interface.
 - Android VPNService, Windows tunnel GUI, Linux TUN client, or macOS Network Extension client.
 - QUIC or raw UDP transport.
-- Per-user identities, role-based authorization, independent credential lifecycle, or a management API/UI.
+- Per-user identities, role-based authorization, per-token destination policy, live credential management, or a management API/UI.
 - A formal protocol analysis, independent security audit, or penetration test.
 
 The current forwarder and SOCKS5 proxy are not a system-wide VPN and must not be marketed as one.
@@ -58,7 +58,7 @@ The current forwarder and SOCKS5 proxy are not a system-wide VPN and must not be
 5. Allowlist only the exact destination IP:port pairs that clients need.
 6. Apply host firewall rules to restrict inbound clients and outbound destinations.
 7. Run the server as an unprivileged service account and apply container CPU, memory, process, and network limits where applicable.
-8. Treat all clients as one trust group because the alpha uses a shared token. Replacing the token requires updating every client and restarting/reconfiguring the server.
+8. Treat all active tokens as one authorization group because they share one destination policy. Revoke a token by removing it from the configured set and restarting the server; live revocation and termination of existing sessions are not available.
 9. Review logs and operational access without collecting tokens, private keys, or application payloads.
 
 ABP remains experimental. Do not use it for sensitive or production workloads until its protocol, implementation, operational model, and platform integrations have received independent review and the release gates in [the roadmap](roadmap.md) are satisfied.

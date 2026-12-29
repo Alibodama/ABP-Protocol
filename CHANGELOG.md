@@ -27,6 +27,9 @@ All notable changes to ABP are recorded here.
 
 ## Unreleased
 
+- Added support for 1–256 active bearer-token digests with constant-time comparisons and restart-based token rotation/revocation; legacy single-token configuration remains compatible.
+- Added an end-to-end TLS test that authenticates using a secondary active credential and unit tests for credential-set rotation/revocation.
+
 - Added a process-level test suite that launches `abp-server`, `abp-client`, `abp-forward`, and `abp-socks` and proves real echo, TCP forward, SOCKS5 CONNECT, and UDP ASSOCIATE flows on Linux, Windows, and macOS.
 - Added SOCKS5 UDP ASSOCIATE over the authenticated TLS 1.3/TCP connection, with per-datagram server-side IP:port allowlisting and server-side domain resolution.
 - Added strict SOCKS5 UDP datagram parsing/encoding, FRAG rejection, packet-size validation, and end-to-end UDP echo coverage across the CI platform matrix.

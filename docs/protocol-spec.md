@@ -6,7 +6,7 @@
 
 The implemented TCP profile requires TLS 1.3. The server presents an X.509 certificate and proves possession of its private key during the TLS handshake. A client must validate the certificate chain against its configured trust store and validate the peer name against the supplied server name. Certificate verification must never be bypassed.
 
-The application layer uses a high-entropy bearer token to authorize the client after TLS establishment. This token is sent only inside the authenticated encrypted TLS channel. Tokens must be 32–512 bytes. The server computes SHA-256 over the configured token and compares the presented token digest in constant time. User identities, token rotation, and revocation are not yet implemented.
+The application layer uses a high-entropy bearer token to authorize the client after TLS establishment. A server may configure 1–256 active tokens using `ABP_SERVER_TOKENS` (comma-separated); the legacy `ABP_SERVER_TOKEN` configures one token. Each token must be 32–512 bytes and is sent only inside the authenticated encrypted TLS channel. The server stores SHA-256 digests and compares every active digest in constant time, without returning early on a match. Operators rotate or revoke a token by updating the configured set and restarting the server. All tokens share one destination policy: user/device identities, per-token permissions, live revocation, and management APIs are not implemented.
 
 ## 2. Integer encoding and limits
 

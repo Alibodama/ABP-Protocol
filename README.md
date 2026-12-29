@@ -82,7 +82,7 @@ openssl x509 -req -in server.csr.pem -CA ca.crt.pem -CAkey ca.key.pem \
 In one terminal, generate a high-entropy token and start the server:
 
 ```bash
-export ABP_SERVER_TOKEN="$(openssl rand -hex 32)"
+export ABP_SERVER_TOKENS="$(openssl rand -hex 32),$(openssl rand -hex 32)"
 cargo run --release -p abp-node --bin abp-server -- \
   --listen 127.0.0.1:8443 --cert server.crt.pem --key server.key.pem
 ```
@@ -150,7 +150,7 @@ Provide the server token and certificate files at runtime; do not bake secrets i
 
 ```bash
 docker run --rm --name abp-server --user "$(id -u):$(id -g)" -p 8443:8443 \
-  --env ABP_SERVER_TOKEN \
+  --env ABP_SERVER_TOKENS \
   --env ABP_ALLOWED_TARGETS \
   --mount type=bind,src="$PWD/server.crt.pem",dst=/run/abp/server.crt.pem,readonly \
   --mount type=bind,src="$PWD/server.key.pem",dst=/run/abp/server.key.pem,readonly \
@@ -158,7 +158,7 @@ docker run --rm --name abp-server --user "$(id -u):$(id -g)" -p 8443:8443 \
   --listen 0.0.0.0:8443 --cert /run/abp/server.crt.pem --key /run/abp/server.key.pem
 ```
 
-Set `ABP_SERVER_TOKEN` in the invoking environment (for example from a secrets manager) and set `ABP_ALLOWED_TARGETS` to an explicit comma-separated list. Empty allowlists permit authentication and echo tests but no remote TCP forwarding. Review container resource limits and network exposure before deployment. The Dockerfile has not been validated on every container runtime.
+Set `ABP_SERVER_TOKENS` in the invoking environment (for example from a secrets manager) to 1–256 comma-separated high-entropy tokens; the legacy `ABP_SERVER_TOKEN` remains supported for a single token. Every token must contain 32–512 bytes. All active tokens share the same destination allowlist. Empty allowlists permit authentication and echo tests but no remote TCP forwarding. Review container resource limits and network exposure before deployment. The Dockerfile has not been validated on every container runtime.
 
 ## Linux service deployment
 
@@ -169,7 +169,7 @@ A hardened example systemd template and setup guide are available in [systemd/](
 - TCP forwarding and SOCKS5 UDP ASSOCIATE are implemented. UDP is carried reliably inside the TLS/TCP connection; QUIC is not implemented.
 - The forwarder and SOCKS5 local listeners do not authenticate local applications and are hard-restricted to loopback. SOCKS5 supports unauthenticated CONNECT and UDP ASSOCIATE; BIND and UDP fragmentation are not supported.
 - Neither the forwarder nor SOCKS5 proxy is a system-wide IP tunnel or VPN.
-- The server uses a shared high-entropy bearer token; user identities, token rotation, revocation, and a management API do not yet exist.
+- The server accepts 1–256 active bearer tokens through `ABP_SERVER_TOKENS` (comma-separated); `ABP_SERVER_TOKEN` remains supported for one token. The server stores only SHA-256 digests and compares every configured digest in constant time. Operators can rotate/revoke a token by replacing the configured set and restarting the server. There are still no individual user identities, per-token destination policies, live revocation API, or management API.
 - No Android VPNService app, Windows GUI, Linux TUN client, or macOS Network Extension exists yet. The Rust command-line binaries, including `abp-manager`, do build for Windows and macOS. Platform notes are in `clients/`.
 - The standalone ABP record primitive is experimental and not used by the working TLS-protected TCP path.
 - `abp-manager` does not create users, rotate tokens, or edit a running server. It validates files and reads loopback counters.
