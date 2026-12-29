@@ -5,6 +5,26 @@
 - Rust stable with rustfmt and clippy.
 - OpenSSL for generating a local test certificate (optional if you already have a trusted certificate).
 
+## Install a published binary release
+
+A tag-triggered workflow packages the five CLI programs for Linux x86_64, Windows x86_64, and the native architecture of the macOS release runner. The package's SHA-256 sidecar is checked before installation. No binary release has been published yet, so these commands become usable after the first successful release tag. Pass the exact alpha tag when installing a prerelease.
+
+Linux/macOS:
+
+```bash
+curl --fail --location --output install.sh https://raw.githubusercontent.com/Alibodama/ABP-Protocol/main/scripts/install.sh
+bash install.sh v0.1.0-alpha.3
+```
+
+Windows PowerShell:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/Alibodama/ABP-Protocol/main/scripts/install.ps1 -OutFile .\\install.ps1
+powershell -ExecutionPolicy Bypass -File .\\install.ps1 -Version v0.1.0-alpha.3
+```
+
+The Unix installer defaults to `$HOME/.local/bin`; set `ABP_INSTALL_DIR` to override it. The Windows installer defaults to the current user's Programs directory and adds it to their PATH. Restart the terminal after installation. The binaries are command-line relay tools, not a system-wide VPN client.
+
 ## Build and test
 
 ```bash
