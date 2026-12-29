@@ -44,3 +44,12 @@ jobs:
         run: cargo fuzz run "${{ matrix.target }}" -- -max_total_time=30 -print_final_stats=1
         env:
           RUSTUP_TOOLCHAIN: nightly
+
+      - name: Upload minimized crash inputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target }}-${{ github.run_id }}
+          path: fuzz/artifacts/${{ matrix.target }}/
+          if-no-files-found: ignore
+          retention-days: 14
