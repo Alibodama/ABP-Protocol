@@ -31,7 +31,8 @@ Open **Settings → Code security and analysis** and verify availability for the
 - [ ] Enable secret scanning and push protection when available.
 - [ ] Enable private vulnerability reporting.
 - [ ] Confirm CodeQL results appear in the Security tab after the CodeQL workflow runs.
-- [ ] Review Dependency Review comments on pull requests.
+- [ ] Enable the Dependency Graph in repository settings, then create the Actions repository variable `DEPENDENCY_GRAPH_ENABLED=true` to activate the Dependency Review workflow. It intentionally stays skipped until both are configured.
+- [ ] Review Dependency Review results on pull requests.
 - [ ] Review OpenSSF Scorecard findings and address actionable supply-chain issues.
 - [ ] Verify artifact attestations can be queried for each public release package.
 
