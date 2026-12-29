@@ -32,6 +32,7 @@
 - TOML configuration validation that rejects embedded tokens and non-loopback local or status listeners.
 - Optional loopback HTTP status listener (`/status`, `/health`) that exposes counters only.
 - `abp-manager validate` and `abp-manager status` for configuration checks and diagnostics.
+- All five CLI binaries expose `--version` and `-V` without requiring runtime configuration.
 - An in-process framing microbenchmark. See [docs/benchmarks.md](docs/benchmarks.md). Measured numbers are codec timings, not network throughput.
 - Cross-platform dependency audit, minimum-Rust-version check, release builds, CLI startup smoke tests, and Docker image smoke test.
 
@@ -42,6 +43,28 @@ The fixed-target forwarder provides TCP forwarding. SOCKS5 supports TCP CONNECT 
 - `abp-wire`: protocol frame codec and validation.
 - `abp-crypto`: experimental ordered ChaCha20-Poly1305 record primitive. It is not currently wired into the TCP node; TLS 1.3 protects the working transport.
 - `abp-node`: TLS 1.3 TCP server, echo client, fixed-target forwarder, SOCKS5 CONNECT/UDP ASSOCIATE proxy, authentication, and process-level integration tests for the shipped binaries.
+
+## Install a published binary release
+
+The release workflow packages the five command-line binaries for Linux x86_64, Windows x86_64, and the architecture of the macOS release runner. Packages include a SHA-256 sidecar. The installers verify that checksum before copying any binaries.
+
+No binary release has been published yet. After a version tag has completed the release workflow, download the installer from the repository and run it. For an alpha/prerelease tag, pass the exact tag (for example `v0.1.0-alpha.3`); `latest` selects GitHub's latest non-prerelease release.
+
+Linux/macOS:
+
+```bash
+curl --fail --location --output install.sh https://raw.githubusercontent.com/Alibodama/ABP-Protocol/main/scripts/install.sh
+bash install.sh v0.1.0-alpha.3
+```
+
+Windows PowerShell:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/Alibodama/ABP-Protocol/main/scripts/install.ps1 -OutFile .\\install.ps1
+powershell -ExecutionPolicy Bypass -File .\\install.ps1 -Version v0.1.0-alpha.3
+```
+
+The Unix installer defaults to `$HOME/.local/bin` (override with `ABP_INSTALL_DIR`). The Windows installer defaults to `%LOCALAPPDATA%\\Programs\\ABP\\bin` and adds that directory to the current user's PATH. Restart the terminal after installation. These packages are command-line relay tools; they do not install a system-wide VPN client or TUN/TAP driver.
 
 ## Build
 
