@@ -27,6 +27,13 @@ All notable changes to ABP are recorded here.
 
 ## Unreleased
 
+- Added CodeQL Rust analysis, Dependency Review, and OpenSSF Scorecard workflows for the public repository.
+- Expanded Dependabot to group Cargo/GitHub Actions updates and monitor the Docker ecosystem.
+- Added native Linux ARM64, macOS Apple Silicon, and macOS Intel release builds alongside Linux/Windows x86-64.
+- Added GitHub artifact attestations for release archives and the consolidated checksum manifest.
+- Updated the Unix installer to select architecture-specific Linux/macOS packages and expanded maintainer/release documentation.
+
+
 - Added coverage-guided fuzz targets and a bounded GitHub Actions fuzz workflow for ABP framing and SOCKS5 UDP parsing/encoding.
 - Expanded SOCKS5 UDP regression tests for boundary lengths, truncated prefixes, invalid domains, unsupported address types, oversized responses, and an end-to-end unallowlisted-destination check.
 - Documented CI validation coverage and remaining security review gates.
