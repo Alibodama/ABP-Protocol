@@ -56,13 +56,15 @@ impl RecordSealer {
         let next = sequence
             .checked_add(1)
             .ok_or(RecordError::CounterExhausted)?;
-        let nonce = make_nonce(self.nonce_prefix, sequence);
+        let nonce_bytes = make_nonce(self.nonce_prefix, sequence);
+        let nonce =
+            Nonce::try_from(nonce_bytes.as_slice()).map_err(|_| RecordError::InvalidNonce)?;
         let aad = make_aad(self.direction, sequence);
         let cipher =
             ChaCha20Poly1305::new_from_slice(&self.key[..]).map_err(|_| RecordError::InvalidKey)?;
         let ciphertext = cipher
             .encrypt(
-                Nonce::from_slice(&nonce),
+                &nonce,
                 Payload {
                     msg: plaintext,
                     aad: &aad,
@@ -110,13 +112,15 @@ impl RecordOpener {
             .next_sequence
             .checked_add(1)
             .ok_or(RecordError::CounterExhausted)?;
-        let nonce = make_nonce(self.nonce_prefix, received_sequence);
+        let nonce_bytes = make_nonce(self.nonce_prefix, received_sequence);
+        let nonce =
+            Nonce::try_from(nonce_bytes.as_slice()).map_err(|_| RecordError::InvalidNonce)?;
         let aad = make_aad(self.direction, received_sequence);
         let cipher =
             ChaCha20Poly1305::new_from_slice(&self.key[..]).map_err(|_| RecordError::InvalidKey)?;
         let plaintext = cipher
             .decrypt(
-                Nonce::from_slice(&nonce),
+                &nonce,
                 Payload {
                     msg: &record[SEQUENCE_LEN..],
                     aad: &aad,
@@ -157,6 +161,8 @@ pub enum RecordError {
     EncryptionFailed,
     #[error("invalid key length")]
     InvalidKey,
+    #[error("invalid 96-bit nonce length")]
+    InvalidNonce,
 }
 
 #[cfg(test)]

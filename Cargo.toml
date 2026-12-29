@@ -17,5 +17,5 @@ repository = "https://github.com/Alibodama/ABP-Protocol"
 
 [workspace.dependencies]
 thiserror = "2"
-chacha20poly1305 = "0.10"
+chacha20poly1305 = "0.11"
 zeroize = { version = "1.8", features = ["derive"] }
