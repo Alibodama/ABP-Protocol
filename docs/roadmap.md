@@ -16,7 +16,8 @@
 
 ## Alpha 0.2 — identity and control plane
 
-- [ ] Per-user credentials, rotation, revocation, and authentication policy.
+- [x] Bounded set of 1–256 active bearer tokens with constant-time digest checks and restart-based rotation/revocation (shared destination policy only).
+- [ ] Per-user identity, per-token authorization policy, live revocation, and authenticated credential-management API.
 - [ ] Management API with least-privilege access.
 - [ ] Server metrics, audit-safe operational logs, and per-client quotas.
 - [ ] Server config file and hardened service installation.
@@ -48,4 +49,4 @@ No stable release until system-wide networking, per-user credential lifecycle, r
 - Loopback status endpoint and `abp-manager` diagnostics command.
 - Framing microbenchmark with a measured, non-network result.
 
-Still not done: Android VPNService, Windows GUI, Linux TUN, macOS Network Extension, multi-user accounts, QUIC transport, and an independent security audit.
+Still not done: Android VPNService, Windows GUI, Linux TUN, macOS Network Extension, per-user authorization, live credential management, QUIC transport, and an independent security audit.
