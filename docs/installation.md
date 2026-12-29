@@ -7,7 +7,7 @@
 
 ## Install a published binary release
 
-A tag-triggered workflow packages the five CLI programs for Linux x86_64, Windows x86_64, and the native architecture of the macOS release runner. The package's SHA-256 sidecar is checked before installation. No binary release has been published yet, so these commands become usable after the first successful release tag. Pass the exact alpha tag when installing a prerelease.
+A tag-triggered workflow packages the five CLI programs for Linux x86_64 and ARM64, Windows x86_64, and macOS Intel and Apple Silicon. Each archive has a SHA-256 sidecar and a public build-provenance attestation. The Unix installer detects the native architecture and selects the matching Linux/macOS archive; the Windows PowerShell installer selects Windows x86_64. No binary release has been published yet, so these commands become usable after the first successful release tag. Pass the exact alpha tag when installing a prerelease.
 
 Linux/macOS:
 
@@ -29,9 +29,9 @@ The Unix installer defaults to `$HOME/.local/bin`; set `ABP_INSTALL_DIR` to over
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo build --workspace --bins --release
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked --workspace --bins --release
 ```
 
 ## Local server certificate
