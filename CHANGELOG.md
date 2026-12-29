@@ -27,6 +27,11 @@ All notable changes to ABP are recorded here.
 
 ## Unreleased
 
+- Added coverage-guided fuzz targets and a bounded GitHub Actions fuzz workflow for ABP framing and SOCKS5 UDP parsing/encoding.
+- Expanded SOCKS5 UDP regression tests for boundary lengths, truncated prefixes, invalid domains, unsupported address types, oversized responses, and an end-to-end unallowlisted-destination check.
+- Documented CI validation coverage and remaining security review gates.
+
+
 - Added checksum-verifying Linux/macOS and Windows installers for published CLI release archives.
 - Added Bash syntax and Windows PowerShell parser checks for release installers to cross-platform CI.
 - Added `--version` and `-V` support to all five command-line binaries.
