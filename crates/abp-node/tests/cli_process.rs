@@ -331,8 +331,7 @@ fn all_cli_binaries_report_the_package_version_without_runtime_configuration() {
                 .to_owned();
             let expected = format!("{binary_name} {}", env!("CARGO_PKG_VERSION"));
             assert_eq!(
-                actual,
-                expected,
+                actual, expected,
                 "unexpected output from {binary_name} {flag}"
             );
         }
