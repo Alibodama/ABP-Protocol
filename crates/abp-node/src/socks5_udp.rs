@@ -215,5 +215,4 @@ mod tests {
         let payload = vec![0u8; MAX_SOCKS_UDP_DATAGRAM];
         assert!(encode_datagram(source, &payload).is_err());
     }
-
 }
