@@ -53,7 +53,7 @@ A workflow definition is not evidence that a fuzz campaign passed. Review the ac
 
 ## Supply-chain and static security automation
 
-The public-repository workflows also run CodeQL for Rust, Dependency Review on pull requests, and OpenSSF Scorecard on pushes to `main` and weekly. The release workflow generates GitHub artifact attestations for each native package and the consolidated checksum manifest. These signals improve source and build traceability, but they do not certify protocol correctness or replace an independent audit.
+The public-repository workflows run CodeQL for Rust and OpenSSF Scorecard on pushes to `main` and weekly. The Dependency Review workflow is deliberately gated by the repository variable `DEPENDENCY_GRAPH_ENABLED=true`; first enable Dependency Graph in repository settings, then set that variable to activate it. The release workflow generates GitHub artifact attestations for each native package and the consolidated checksum manifest. These signals improve source and build traceability, but they do not certify protocol correctness or replace an independent audit.
 
 ## What passing tests do not prove
 
