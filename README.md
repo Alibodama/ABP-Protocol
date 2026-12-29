@@ -11,11 +11,11 @@
 
 [![CI](https://github.com/Alibodama/ABP-Protocol/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Alibodama/ABP-Protocol/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/Rust-1.88%2B-orange?logo=rust)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/Rust-1.88%2B-orange?logo=rust)](https://www.rust-lang.org/) [![CodeQL](https://github.com/Alibodama/ABP-Protocol/actions/workflows/codeql.yml/badge.svg)](https://github.com/Alibodama/ABP-Protocol/actions/workflows/codeql.yml)
 
 **ALIBODAMA Protocol (ABP)** is an experimental, independently designed application-layer networking protocol project licensed under Apache-2.0 and maintained by ALIBODAMA. The repository is an experimental pre-release, version 0.1.0-alpha.2. Its current working data plane is a TLS 1.3 protected ABP/1 TCP relay with explicit server-side destination allowlisting, exposed through either a fixed-target local forwarder or a local SOCKS5 CONNECT/UDP ASSOCIATE proxy.
 
-[فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Installation](docs/installation.md) · [Operations](docs/operations.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
+[فارسی](docs/fa-IR/README.md) · [Architecture](docs/architecture.md) · [Protocol draft](docs/protocol-spec.md) · [Installation](docs/installation.md) · [Operations](docs/operations.md) · [Testing](docs/testing.md) · [Release process](docs/release-process.md) · [Maintainer checklist](docs/github-launch-checklist.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Roadmap](docs/roadmap.md)
 
 ## What works now
 
@@ -46,7 +46,7 @@ The fixed-target forwarder provides TCP forwarding. SOCKS5 supports TCP CONNECT 
 
 ## Install a published binary release
 
-The release workflow packages the five command-line binaries for Linux x86_64, Windows x86_64, and the architecture of the macOS release runner. Packages include a SHA-256 sidecar. The installers verify that checksum before copying any binaries.
+The release workflow packages the five command-line binaries for Linux x86_64/ARM64, Windows x86_64, and macOS Intel/Apple Silicon. Each package includes a SHA-256 sidecar and a public build-provenance attestation. The installers select the native Linux/macOS package and verify its checksum before copying any binaries.
 
 No binary release has been published yet. After a version tag has completed the release workflow, download the installer from the repository and run it. For an alpha/prerelease tag, pass the exact tag (for example `v0.1.0-alpha.3`); `latest` selects GitHub's latest non-prerelease release.
 
